@@ -1,3 +1,4 @@
+import { centerView } from "./centers.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
 import { createAccountUI } from "./account.js";
 import { gauge, icon } from "./icons.js";
@@ -25,6 +26,16 @@ const routes = [
   { key: "recovery", symbol: "recovery", group: "toolsNav", view: recovery },
   { key: "settings", symbol: "settings", group: "footer", view: settings }
 ];
+const centerLabels = {
+  fr: {repairs:"Centre de rÃ©paration",optimization:"Optimisation",monitoring:"Surveillance",gaming:"Analyse gaming"},
+  en: {repairs:"Repair center",optimization:"Optimization",monitoring:"Monitoring",gaming:"Gaming analysis"}
+};
+let activeFeatures = [];
+for (const [key, symbol] of Object.entries({repairs:"shield", optimization:"cpu", monitoring:"hardware", gaming:"overview"})) {
+  routes.push({ key, symbol, group:"toolsNav", view: () => centerView({
+    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show
+  }) });
+}
 const views = new Map(routes.map(({ key, view }) => [key, view]));
 views.set("report", reportPage);
 
@@ -61,6 +72,7 @@ let accountName = "";
 const accountUI = createAccountUI({
   async invoke(command, args) {
     const account = await invoke(command, args);
+    activeFeatures = Array.isArray(account?.features) ? account.features : [];
     accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
     const welcome = document.getElementById("dashboard-welcome");
     if (welcome) welcome.textContent = welcomeText();
@@ -83,7 +95,7 @@ function invoke(command, args) {
 }
 
 function copy() {
-  return languages[preferences.language];
+  return {...languages[preferences.language], ...centerLabels[preferences.language]};
 }
 
 function welcomeText() {
@@ -211,6 +223,7 @@ function sidebarUI(t) {
       el("img", { src: "logo.svg", width: 33, height: 33, alt: "" }),
       el("span", { className: "brand-name" }, "System", el("strong", {}, "Works"))
     ),
+    el("div", { className: "rail-scroll" },
     el("nav", { className: "nav-group", "aria-label": t.systemNav },
       el("p", { className: "nav-group-label", "aria-hidden": "true" }, t.systemNav),
       group("systemNav")
@@ -218,7 +231,7 @@ function sidebarUI(t) {
     el("nav", { className: "nav-group workspace-nav", "aria-label": t.toolsNav },
       el("p", { className: "nav-group-label", "aria-hidden": "true" }, t.toolsNav),
       group("toolsNav")
-    ),
+    )),
     el("div", { className: "sidebar-foot" }, group("footer"),
       el("div", { className: "local-note", title: t.local },
         icon("shield", 17), el("span", { className: "nav-label" }, t.local)
@@ -306,6 +319,19 @@ function dashboardCards(report, t) {
         el("strong", { className: measured ? "" : "metric-dash" }, percent),
         el("span", {}, measured ? t.cpuUsed : t.unknown)), gauge(measured ? usage : null)),
     el("p", { className: "metric-detail" }, hardware?.gpu_name || t.gpuDetail)));
+  const components = Array.from(cards.children);
+  cards.replaceChildren(components[0], components[3], components[1], components[2]);
+  const detailLabel = preferences.language === "fr" ? "Détails" : "Details";
+  for (const card of cards.children) {
+    const label = card.querySelector("h3").textContent;
+    const component = [...card.classList].find(name => ["cpu", "gpu", "memory", "disk"].includes(name));
+    card.append(button(detailLabel, "arrow", () => {
+      show("hardware", null, false);
+      const target = page.querySelector(component === "gpu" ? ".component-row" : ".metric." + component);
+      target?.setAttribute("tabindex", "-1");
+      target?.focus();
+    }, { kind: "link", "aria-label": label + " · " + detailLabel }));
+  }
   return cards;
 }
 
@@ -343,6 +369,8 @@ function overview(t) {
     el("section", { className: "resource-section dashboard-resources" },
       sectionHead(t.resources, button(t.hardwareLink, "arrow", () => show("hardware"), { kind: "link" })),
       el("div", { className: "dashboard-snapshot" }, healthPanel(t, labels, latest, rows), dashboardCards(latest, t))),
+    el("nav", {className:"dashboard-shortcuts", "aria-label": t.toolsNav},
+      ["repairs","optimization","gaming"].map(key => button(t[key], "arrow", () => show(key), {kind:"secondary"}))),
     el("div", { className: "dashboard-grid" },
       incidentsPanel(t, latest, rows),
       el("section", { className: "card panel dashboard-panel" },

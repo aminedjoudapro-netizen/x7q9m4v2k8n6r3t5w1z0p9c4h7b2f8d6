@@ -56,6 +56,11 @@ export function scopeArtwork() {
 
 export function gauge(value) {
   const art = svg("svg", { class: "gauge", viewBox: "0 0 112 60", "aria-hidden": "true" });
+  art.append(svg("path", { class: "gauge-track", d: "M 26 53 A 30 30 0 0 1 86 53", fill: "none" }));
+  if (Number.isFinite(value) && value > 0) {
+    art.append(svg("path", { class: "gauge-fill", d: "M 26 53 A 30 30 0 0 1 86 53",
+      fill: "none", pathLength: 100, "stroke-dasharray": Math.min(100, value) + " 100" }));
+  }
   for (let index = 0; index <= 30; index += 1) {
     const angle = Math.PI - (index / 30) * Math.PI;
     const active = Number.isFinite(value) && value > 0 && (index / 30) <= value / 100;

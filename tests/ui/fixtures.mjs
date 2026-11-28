@@ -6,9 +6,10 @@ const config = JSON.parse(await readFile(new URL("../../tauri.conf.json", import
 const resources = new Map([
   ["/", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
+  ["/centers.css", ["centers.css", "text/css"]],
   ["/account.css", ["account.css", "text/css"]],
   ["/logo.svg", ["logo.svg", "image/svg+xml"]],
-  ...["app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
+  ...["centers", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
     .map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]])
 ]);
 
