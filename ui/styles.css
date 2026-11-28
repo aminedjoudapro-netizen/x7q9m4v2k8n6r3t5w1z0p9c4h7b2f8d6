@@ -224,6 +224,10 @@ ul, dl, dd { margin: 0; padding: 0; }
   color: var(--muted);
 }
 .toolbar-settings.button:hover { background: var(--surface-hover); border-color: var(--line-hover); color: var(--text); }
+.monitoring-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.monitoring-reading, .monitoring-feedback { margin-top: 12px; overflow-wrap: anywhere; }
+.monitoring-reading { color: var(--muted); }
+.monitoring-feedback { color: var(--danger); }
 .search-trigger kbd {
   padding: 0 5px;
   margin-left: auto;
@@ -557,3 +561,4 @@ input[type="checkbox"] { width: 18px; height: 18px; margin-right: 2px; flex: non
   .brand { margin-bottom: 12px; }
   .workspace-nav { margin-top: 14px; }
 }
+.scan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

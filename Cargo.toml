@@ -14,7 +14,7 @@ path = "src/main.rs"
 tauri-build = "=2.7.4"
 
 [dependencies]
-tauri = { version = "=2.12.5", features = ["custom-protocol"] }
+tauri = { version = "=2.12.5", features = ["custom-protocol", "tray-icon"] }
 serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 ring = "=0.17.14"
 base64 = "=0.22.1"

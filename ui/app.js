@@ -1,5 +1,7 @@
 import { centerView } from "./centers.js";
+import { subscriptionsTitle, subscriptionView } from "./subscriptions.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
+import { monitoringPanel } from "./monitoring.js";
 import { createAccountUI } from "./account.js";
 import { gauge, icon } from "./icons.js";
 import { languages } from "./messages.js";
@@ -24,6 +26,7 @@ const routes = [
   { key: "hardware", symbol: "hardware", group: "systemNav", view: hardware },
   { key: "history", symbol: "history", group: "toolsNav", view: history },
   { key: "recovery", symbol: "recovery", group: "toolsNav", view: recovery },
+  { key: "subscriptions", symbol: "credit-card", group: "systemNav", view: subscriptions },
   { key: "settings", symbol: "settings", group: "footer", view: settings }
 ];
 const centerLabels = {
@@ -31,9 +34,12 @@ const centerLabels = {
   en: {repairs:"Repair center",optimization:"Optimization",monitoring:"Monitoring",gaming:"Gaming analysis"}
 };
 let activeFeatures = [];
+let accountSnapshot;
+let accountLoading = true;
 for (const [key, symbol] of Object.entries({repairs:"shield", optimization:"cpu", monitoring:"hardware", gaming:"overview"})) {
   routes.push({ key, symbol, group:"toolsNav", view: () => centerView({
-    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show
+    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show,
+    trial: accountSnapshot?.trial, reloadAccount
   }) });
 }
 const views = new Map(routes.map(({ key, view }) => [key, view]));
@@ -71,21 +77,29 @@ const preferences = readPreferences();
 let accountName = "";
 const accountUI = createAccountUI({
   async invoke(command, args) {
-    const account = await invoke(command, args);
-    const nextFeatures = Array.isArray(account?.features) ? account.features : [];
-    const accessChanged = nextFeatures.length !== activeFeatures.length ||
-      nextFeatures.some(feature => !activeFeatures.includes(feature));
-    activeFeatures = nextFeatures;
-    if (accessChanged && Object.hasOwn(centerLabels[preferences.language], state.route)) render();
-    accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
-    const welcome = document.getElementById("dashboard-welcome");
-    if (welcome) welcome.textContent = welcomeText();
-    return account;
+    try {
+      const account = await invoke(command, args);
+      const nextFeatures = Array.isArray(account?.features) ? account.features : [];
+      const accessChanged = nextFeatures.length !== activeFeatures.length ||
+        nextFeatures.some(feature => !activeFeatures.includes(feature)) ||
+        accountSnapshot?.trial?.status !== account?.trial?.status;
+      accountSnapshot = account;
+      activeFeatures = nextFeatures;
+      accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
+      if (accessChanged && Object.hasOwn(centerLabels[preferences.language], state.route)) render();
+      const welcome = document.getElementById("dashboard-welcome");
+      if (welcome) welcome.textContent = welcomeText();
+      return account;
+    } finally {
+      accountLoading = false;
+      if (state.route === "subscriptions") render();
+    }
   },
   showSettings: fieldId => {
     show("settings", null, !fieldId);
     if (fieldId) document.getElementById(fieldId)?.focus();
-  }
+  },
+  showSubscriptions: () => show("subscriptions")
 });
 const state = {
   route: "overview", reports: [], report: null, recovery: null,
@@ -99,7 +113,19 @@ function invoke(command, args) {
 }
 
 function copy() {
-  return {...languages[preferences.language], ...centerLabels[preferences.language]};
+  return {...languages[preferences.language], ...centerLabels[preferences.language],
+    subscriptions: subscriptionsTitle(preferences.language)};
+}
+
+function reloadAccount() {
+  accountLoading = true;
+  if (state.route === "subscriptions") render();
+  return accountUI.load();
+}
+
+function subscriptions() {
+  return subscriptionView({ language: preferences.language, account: accountSnapshot, loading: accountLoading,
+    retry: reloadAccount, show, activate: accountUI.openActivation });
 }
 
 function welcomeText() {
@@ -358,13 +384,21 @@ function incidentsPanel(t, report, rows) {
   );
 }
 
+function repairAction(report) {
+  const fr = preferences.language === "fr";
+  if (state.recovery?.can_repair) {
+    return button(fr ? "Réparer l’historique" : "Repair history", "recovery", () => show("recovery"));
+  }
+  if (!report?.diagnostics?.procedures?.some(row => row?.mode === "manual")) return null;
+  return button(fr ? "Voir les réparations guidées" : "View guided repairs", "shield", () => show("repairs"));
+}
 function overview(t) {
   const latest = state.reports[0];
   const rows = findings(latest);
   const labels = dashboardMessages[preferences.language];
   const attention = state.recovery && (state.recovery.can_repair || ["corrupt", "unrecoverable"].includes(state.recovery.state));
   const welcome = el("span", { id: "dashboard-welcome" }, welcomeText());
-  const header = heading(t.dashboardTitle, welcome, scanButton(t));
+  const header = heading(t.dashboardTitle, welcome, el("div", { className: "scan-actions" }, repairAction(latest), scanButton(t)));
   header.classList.add("dashboard-heading");
   return [
     header,
@@ -386,7 +420,7 @@ function overview(t) {
 function diagnostics(t) {
   const report = state.reports[0];
   return [
-    heading(t.diagnostics, t.diagnosticsSubtitle, scanButton(t)),
+    heading(t.diagnostics, t.diagnosticsSubtitle, el("div", { className: "scan-actions" }, repairAction(report), scanButton(t))),
     report ? reportSummary(t, report) : null,
     report ? diagnosticDetails(report, t, preferences.language)
       : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))
@@ -480,7 +514,8 @@ function settings(t) {
     el("section", { className: "card panel" }, sectionHead(t.appearance, null),
       preferenceRow(t.theme, t.themeDescription, theme),
       preferenceRow(t.interfaceLanguage, null, lang),
-      preferenceRow(t.animations, t.animationDescription, motion))
+      preferenceRow(t.animations, t.animationDescription, motion)),
+    monitoringPanel({ language: preferences.language, invoke, openPlans: () => show("subscriptions") })
   ];
 }
 

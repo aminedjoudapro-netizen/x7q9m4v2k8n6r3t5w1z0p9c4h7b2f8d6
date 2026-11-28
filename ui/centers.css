@@ -20,6 +20,7 @@
 .center-note .icon, .center-access .icon { color: var(--link); }
 .center-error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-line); }
 .center-access p { flex: 1; min-width: min(145px, 100%); }
+.center-locked { display: grid; gap: 7px; }
 .center-data { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 8px; margin: 0; }
 .center-datum { display: grid; gap: 4px; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-inset); }
 .center-datum dt { color: var(--muted); font-size: 12px; }

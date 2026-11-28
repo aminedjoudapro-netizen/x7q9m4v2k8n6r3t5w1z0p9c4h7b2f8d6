@@ -8,6 +8,8 @@ fn main() {
         "history",
         "recovery_status",
         "repair_history",
+        "monitoring",
+        "trial",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("build application manifest");

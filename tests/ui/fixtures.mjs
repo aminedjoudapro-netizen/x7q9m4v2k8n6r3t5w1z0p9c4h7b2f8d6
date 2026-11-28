@@ -3,13 +3,15 @@ import { expect, test as base } from "@playwright/test";
 
 const origin = "http://systemworks.test";
 const config = JSON.parse(await readFile(new URL("../../tauri.conf.json", import.meta.url), "utf8"));
+const catalog = JSON.parse(await readFile(new URL("../../commercial/plans.json", import.meta.url), "utf8"));
 const resources = new Map([
   ["/", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
   ["/centers.css", ["centers.css", "text/css"]],
+  ["/subscriptions.css", ["subscriptions.css", "text/css"]],
   ["/account.css", ["account.css", "text/css"]],
   ["/logo.svg", ["logo.svg", "image/svg+xml"]],
-  ...["centers", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
+  ...["monitoring", "centers", "subscriptions", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
     .map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]])
 ]);
 
@@ -99,7 +101,7 @@ export const test = base.extend({
     });
 
     await use(async ({ language, reports, recovery, backup = [], account: accountState }) => {
-      await page.addInitScript(({ language, reports, recovery, backup, accountState }) => {
+      await page.addInitScript(({ language, reports, recovery, backup, accountState, catalog }) => {
         localStorage.setItem("systemworks-ui-v1", JSON.stringify({ language, reduceMotion: true }));
         window.testIpcCalls = [];
         window.testCspViolations = [];
@@ -132,7 +134,7 @@ export const test = base.extend({
           } else if (action !== "state" && action !== "password") {
             throw new Error(`Unexpected synthetic account action: ${action}`);
           }
-          return structuredClone(account);
+          return structuredClone({ catalog, ...account });
         }
         document.addEventListener("securitypolicyviolation", event => {
           window.testCspViolations.push(event.blockedURI);
@@ -141,6 +143,17 @@ export const test = base.extend({
         window.__TAURI__ = {
           core: {
             async invoke(command, args) {
+              if (command === "trial") {
+                window.testIpcCalls.push({ command, args });
+                const { action, feature } = args.request;
+                if (action === "state") return structuredClone(account.trial);
+                if (action !== "start" || account.trial?.status !== "eligible" || !account.trial.options.includes(feature)) {
+                  throw "trial_not_eligible";
+                }
+                account.trial = { ...account.trial, status: "active", feature, expires: "2028-01-01T00:30:00Z" };
+                account.features = [...new Set([...(account.features ?? []), feature])];
+                return structuredClone(account.trial);
+              }
               if (command === "account") {
                 const { password, newPassword, currentPassword, license, ...request } = args.request;
                 window.testIpcCalls.push({ command, args: { request } });
@@ -161,7 +174,7 @@ export const test = base.extend({
             }
           }
         };
-      }, { language, reports, recovery, backup, accountState });
+      }, { language, reports, recovery, backup, accountState, catalog });
       await page.goto(origin);
       await expect(page.getByRole("status").filter({ hasText: /Chargement|Loading local data/ })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("lang", language);

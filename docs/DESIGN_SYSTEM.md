@@ -46,3 +46,9 @@ Le bouton de compte est ancré au bas de la navigation. Il réunit l’avatar, l
 Le profil accepte une image PNG, JPEG ou WebP locale. Le type de fichier et les dimensions déclarées sont vérifiés avant décodage. L’aperçu est recadré et exporté en PNG de 128 × 128 px. Les comptes sans photo affichent leurs initiales. Les formulaires de compte, d’appareil et de licence utilisent des dialogues. Les réglages d’apparence et de langue réutilisent la page Paramètres. Le résumé d’assistance contient uniquement la version de l’application, la plateforme et la langue de l’interface.
 
 Les icônes du menu proviennent de Lucide 1.81.0, révision 9fcde889d8ed0c6f739cff76e086c27e072e83ec. Les avis ISC et MIT sont inclus dans ui/LUCIDE-LICENSE.txt. [Source officielle](https://github.com/lucide-icons/lucide/tree/9fcde889d8ed0c6f739cff76e086c27e072e83ec)
+
+## Abonnements et accès premium
+
+« Abonnements » dans la barre latérale et « Abonnement et facturation » dans le menu du compte ouvrent la même page. Le sélecteur met en avant le tarif mensuel ou annuel. Les deux tarifs restent consultables sur chaque carte et dans le comparatif. Le tableau défile dans une zone indépendante accessible au clavier. La licence active et les droits comparés proviennent du moteur. Les fonctions en préparation sont signalées et les quotas d’appareils non définis sont indiqués comme restant à confirmer.
+
+L’écran présente les tarifs provisoires de commercial/plans.json. L’action principale ouvre le formulaire existant d’activation hors ligne. Les vues payantes restent consultables et expliquent l’accès requis, la fonctionnalité et le chemin vers les abonnements. Un bouton d’essai apparaît uniquement lorsque le moteur confirme l’éligibilité de ce poste pour cette fonctionnalité, avec la durée et le périmètre de lecture. L’historique affiche les éditions et dates d’expiration fournies par le moteur.

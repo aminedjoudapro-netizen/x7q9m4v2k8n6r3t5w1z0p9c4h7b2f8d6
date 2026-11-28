@@ -7,7 +7,10 @@ const copy = {
     optimization: ["Optimisation", "Identifiez les consommations élevées avant de changer vos habitudes."],
     monitoring: ["Surveillance", "Observez la charge de chaque processeur logique et du moteur graphique le plus actif."],
     gaming: ["Gaming", "Relevez la charge de Windows pendant une session de jeu."],
-    plan: "Disponible avec Plus ou Professional.", settings: "Ouvrir les paramètres",
+    plan: "Offre minimale", subscriptions: "Voir les abonnements",
+    trialStart: "Essayer gratuitement", trialStarting: "Démarrage de l’essai…",
+    trialError: "L’essai n’a pas pu démarrer. Vérifiez votre éligibilité.",
+    trialTerms: minutes => `Essai unique sur ce poste · ${minutes} min · mesures en lecture seule`,
     unavailable: "Indisponible", start: "Démarrer la session", stop: "Arrêter la session",
     ready: "Jusqu’à 10 relevés pendant 30 secondes. La session s’arrête à la fermeture de cette vue.",
     running: "Collecte en cours…", finished: "Session terminée.", stopped: "Session arrêtée.",
@@ -52,7 +55,7 @@ const copy = {
     windows_rejected: "La commande Windows a renvoyé une erreur.",
     edition_required: "La licence actuelle ne donne pas accès à cette action.",
     dns_repair_busy: "Un vidage est déjà en cours.", repair_busy: "Une intervention est déjà en cours.",
-    performance_busy: "Windows traite déjà une mesure.",
+    sample_busy: "Windows traite déjà une mesure.",
     error: "L’action n’a pas pu aboutir. Réessayez."
   },
   en: {
@@ -60,7 +63,10 @@ const copy = {
     optimization: ["Optimization", "Identify high resource use before changing how you work."],
     monitoring: ["Monitoring", "Observe the load on each logical processor and the busiest graphics engine."],
     gaming: ["Gaming", "Measure Windows resource use during a gaming session."],
-    plan: "Available with Plus or Professional.", settings: "Open settings",
+    plan: "Minimum plan", subscriptions: "View subscriptions",
+    trialStart: "Try for free", trialStarting: "Starting trial…",
+    trialError: "The trial could not start. Check your eligibility.",
+    trialTerms: minutes => `One trial on this device · ${minutes} min · read-only measurements`,
     unavailable: "Unavailable", start: "Start session", stop: "Stop session",
     ready: "Up to 10 readings in 30 seconds. The session stops when you leave this view.",
     running: "Collecting readings…", finished: "Session complete.", stopped: "Session stopped.",
@@ -105,7 +111,7 @@ const copy = {
     windows_rejected: "The Windows command returned an error.",
     edition_required: "Your current license does not include this action.",
     dns_repair_busy: "A clear operation is already running.", repair_busy: "An intervention is already running.",
-    performance_busy: "Windows is already taking a reading.",
+    sample_busy: "Windows is already taking a reading.",
     error: "The action could not be completed. Try again."
   }
 };
@@ -140,9 +146,38 @@ function showError(target, text) {
   target.hidden = !text;
 }
 
-function accessNote(t, show) {
-  return el("div", { className: "center-access" }, icon("info"), el("p", {}, t.plan),
-    button(t.settings, "arrow", () => show("settings"), { kind: "link" }));
+function accessNote({ t, show, trial, invoke, reloadAccount }, feature) {
+  const eligible = trial?.status === "eligible" && Array.isArray(trial.options) && trial.options.includes(feature) &&
+    Number.isInteger(trial.durationSeconds) && trial.durationSeconds >= 60;
+  const error = errorLine();
+  const startTrial = eligible ? button(t.trialStart, "clock", async () => {
+    startTrial.disabled = true;
+    const label = startTrial.querySelector("span");
+    label.textContent = t.trialStarting;
+    showError(error, "");
+    try {
+      const result = await invoke("trial", { request: { action: "start", feature } });
+      if (result?.status !== "active" || result.feature !== feature) {
+        showError(error, t.trialError);
+        return;
+      }
+      await reloadAccount();
+    } catch {
+      showError(error, t.trialError);
+    } finally {
+      label.textContent = t.trialStart;
+      startTrial.disabled = false;
+    }
+  }, { kind: "secondary" }) : null;
+  const locked = svg("svg", { class: "icon", width: 18, height: 18, viewBox: "0 0 24 24",
+    "aria-hidden": "true", fill: "none", stroke: "currentColor", "stroke-width": 1.7 });
+  locked.append(svg("rect", { x: 5, y: 10, width: 14, height: 10, rx: 2 }),
+    svg("path", { d: "M8 10V7a4 4 0 1 1 8 0v3m-4 4v2" }));
+  return el("div", { className: "center-locked" },
+    el("div", { className: "center-access" }, locked, el("p", {}, t.plan + " · Standard"),
+      button(t.subscriptions, "arrow", () => show("subscriptions"), { kind: "link" }), startTrial),
+    eligible ? el("p", { className: "center-muted" }, t.trialTerms(Math.floor(trial.durationSeconds / 60))) : null,
+    error);
 }
 
 function datum(label, value) {
@@ -206,7 +241,8 @@ function dnsOutcome(result, t, lang) {
     cards(datum(t.before, integer(result.beforeCount, t, lang)), datum(t.after, integer(result.afterCount, t, lang))));
 }
 
-function repairs({ t, lang, features, invoke, report, show }) {
+function repairs(context) {
+  const { t, lang, features, invoke, report, show } = context;
   const procedures = Array.isArray(report?.diagnostics?.procedures)
     ? report.diagnostics.procedures.filter(row => row?.mode === "manual") : [];
   const diagnosticLink = button(t.diagnostics, "arrow", () => show("diagnostics"), { kind: "link" });
@@ -214,7 +250,7 @@ function repairs({ t, lang, features, invoke, report, show }) {
     sectionHead(t.procedures, diagnosticLink),
     procedures.length ? procedures.map(row => manualProcedure(row, t, lang))
       : emptyLine("list", report ? t.noProcedures : t.noReport));
-  const unlocked = featureAvailable(features, "dns_repair");
+  const unlocked = featureAvailable(features, "repairs.dns");
   const result = el("div", { role: "status", "aria-live": "polite", className: "center-output" });
   const error = errorLine();
   const run = button(t.dnsTitle, "recovery", askConsent, { kind: "primary" });
@@ -249,7 +285,7 @@ function repairs({ t, lang, features, invoke, report, show }) {
     panel(t.dnsTitle,
       el("p", { className: "center-muted" }, t.dnsDescription),
       el("p", { className: "center-muted" }, t.rollback),
-      unlocked ? el("div", { className: "center-actions" }, run) : accessNote(t, show),
+      unlocked ? el("div", { className: "center-actions" }, run) : accessNote(context, "repairs.dns"),
       error, result, confirmation));
 }
 
@@ -260,11 +296,13 @@ function table(headers, rows, label) {
       el("tbody", {}, rows.map(row => el("tr", {}, row.map(cell => el("td", {}, cell)))))));
 }
 
-function optimization({ t, features, invoke, lang, show }) {
+function optimization(context) {
+  const { t, features, invoke, lang } = context;
   const details = el("div", { className: "center-stack" },
     el("p", { className: "center-muted" }, t.optimizationEmpty));
-  if (!featureAvailable(features, "optimization_snapshot")) {
-    return panel(t.memory, accessNote(t, show));
+  if (!featureAvailable(features, "optimization.snapshot")) {
+    return panel(t.memory, el("p", { className: "center-muted" }, t.optimization[1]),
+      accessNote(context, "optimization.snapshot"));
   }
   const error = errorLine();
   const status = statusLine();
@@ -371,9 +409,11 @@ function sessionDetails(readings, game, t, lang) {
   panel(t.readings, loadChart(readings), table([t.time, t.cpu, t.gpu], rows, t.readings))].filter(Boolean);
 }
 
-function boundedSession({ t, route, features, invoke, lang, show }) {
+function boundedSession(context) {
+  const { t, route, features, invoke, lang } = context;
   const game = route === "gaming";
-  const available = featureAvailable(features, "performance_sample");
+  const feature = game ? "gaming.session" : "monitoring.session";
+  const available = featureAvailable(features, feature);
   const result = el("div", { className: "center-stack" }, sessionDetails([], game, t, lang));
   const status = statusLine();
   const error = errorLine();
@@ -434,7 +474,7 @@ function boundedSession({ t, route, features, invoke, lang, show }) {
 
     samplePending = true;
     try {
-      const raw = await invoke("performance_sample");
+      const raw = await invoke("performance_sample", { scope: game ? "gaming" : "monitoring" });
       if (session !== token || !start.isConnected) return;
       if (performance.now() >= token.deadline) {
         stopSession(t.finished);
@@ -463,18 +503,18 @@ function boundedSession({ t, route, features, invoke, lang, show }) {
     cards(datum(t.fps, t.unavailable), datum(t.frameTime, t.unavailable))) : null;
   return el("div", { className: "center-stack" },
     summary, panel(t.readings,
-      available ? el("p", { className: "center-muted" }, t.ready) : accessNote(t, show),
+      available ? el("p", { className: "center-muted" }, t.ready) : accessNote(context, feature),
       available ? el("div", { className: "center-actions" }, start, stop) : null,
       status, error),
     available ? result : null);
 }
 
-export function centerView({ route, lang, features, invoke, report, show }) {
+export function centerView({ route, lang, features, invoke, report, show, trial, reloadAccount }) {
   const language = lang === "en" ? "en" : "fr";
   const t = copy[language];
   const [title, subtitle] = t[route];
   const content = { repairs, optimization, monitoring: boundedSession, gaming: boundedSession }[route];
   const heading = el("div", { className: "page-heading center-heading" },
     el("div", {}, el("h1", { tabindex: -1 }, title), el("p", {}, subtitle)));
-  return [heading, content({ t, lang: language, route, features, invoke, report, show })];
+  return [heading, content({ t, lang: language, route, features, invoke, report, show, trial, reloadAccount })];
 }

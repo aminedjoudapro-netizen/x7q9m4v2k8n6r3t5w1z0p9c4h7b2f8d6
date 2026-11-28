@@ -1,14 +1,63 @@
 {
-  "Free": [],
-  "Plus": [
-    "performance_sample",
-    "dns_repair",
-    "optimization_snapshot"
+  "Free": [
+    "diagnostics.basic",
+    "repairs.guided"
+  ],
+  "Standard": [
+    "diagnostics.basic",
+    "repairs.guided",
+    "repairs.dns",
+    "optimization.snapshot",
+    "monitoring.session",
+    "gaming.session"
+  ],
+  "Advanced": [
+    "diagnostics.basic",
+    "repairs.guided",
+    "repairs.dns",
+    "optimization.snapshot",
+    "monitoring.session",
+    "gaming.session",
+    "monitoring.background"
   ],
   "Professional": [
-    "performance_sample",
-    "dns_repair",
-    "advanced_correlation",
-    "optimization_snapshot"
+    "diagnostics.basic",
+    "repairs.guided",
+    "repairs.dns",
+    "optimization.snapshot",
+    "monitoring.session",
+    "gaming.session",
+    "monitoring.background",
+    "diagnostics.advanced"
+  ],
+  "Business Standard": [
+    "diagnostics.basic",
+    "repairs.guided",
+    "repairs.dns",
+    "optimization.snapshot",
+    "monitoring.session",
+    "gaming.session",
+    "monitoring.background",
+    "diagnostics.advanced"
+  ],
+  "Business Premium": [
+    "diagnostics.basic",
+    "repairs.guided",
+    "repairs.dns",
+    "optimization.snapshot",
+    "monitoring.session",
+    "gaming.session",
+    "monitoring.background",
+    "diagnostics.advanced"
+  ],
+  "Enterprise": [
+    "diagnostics.basic",
+    "repairs.guided",
+    "repairs.dns",
+    "optimization.snapshot",
+    "monitoring.session",
+    "gaming.session",
+    "monitoring.background",
+    "diagnostics.advanced"
   ]
 }
