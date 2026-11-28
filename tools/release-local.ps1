@@ -19,6 +19,9 @@ try {
         if (!$sdk) { throw 'Windows SDK x64 rc.exe is required.' }
         $env:Path = "$($sdk.DirectoryName);$env:Path"
     }
+    if (!$env:SYSTEMWORKS_LICENSE_PUBLIC_KEY_B64) {
+        $env:SYSTEMWORKS_LICENSE_PUBLIC_KEY_B64 = (Get-Content (Join-Path $project "packaging/staging-public-key.txt") -Raw).Trim()
+    }
     cargo test --release --locked
     if ($LASTEXITCODE) { throw 'Tests failed. Desktop delivery stopped.' }
     cargo build --release --locked
@@ -37,14 +40,23 @@ try {
         throw 'An unrecognized executable occupies the desktop destination.'
     }
     if ($next -notin $trusted) { Add-Content -LiteralPath $record -Value $next }
+    [IO.File]::WriteAllText((Join-Path $stateDir 'pending.sha'), $next)
     if ($previous -ne $next) {
         $staged = Join-Path $desktop ("SystemWorks-" + [guid]::NewGuid() + '.tmp')
         try {
             [IO.File]::Copy($source, $staged, $false)
             if ((Get-FileHash -LiteralPath $staged).Hash -ne $next) { throw 'Staging checksum mismatch.' }
             [IO.File]::Move($staged, $destination, $true)
-        } catch [IO.IOException] {
-            throw "Cannot replace the desktop executable. Close SystemWorks if it is open and retry. $($_.Exception.Message)"
+        } catch {
+            if (!(Get-Process -Name SystemWorks -ErrorAction SilentlyContinue | Where-Object Path -eq $destination)) {throw}
+            $pending = Join-Path $stateDir ("pending-" + $next + ".exe")
+            [IO.File]::Copy($source,$pending,$true)
+            if ((Get-FileHash -LiteralPath $pending).Hash -ne $next) {throw 'Pending update failed verification.'}
+            $worker = Join-Path $PSScriptRoot 'complete-desktop-update.ps1'
+            $argsList = @('-NoProfile','-File',('"'+$worker+'"'),'-Sha256',$next)
+            Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $argsList -WindowStyle Hidden
+            Write-Output "Verified update queued until the desktop application closes: $next"
+            return
         } finally {
             if ([IO.File]::Exists($staged)) { [IO.File]::Delete($staged) }
         }

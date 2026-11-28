@@ -38,3 +38,11 @@ Les valeurs de mémoire et de stockage proviennent des mêmes couples utilisés/
 La navigation utilise des boutons nommés, un repère de destination active, un lien d’accès direct au contenu et un indicateur de focus. Les dialogues natifs gèrent l’échappement et le retour au contrôle d’origine. Dans la recherche, Ctrl+K ouvre la palette, les flèches parcourent les résultats et Entrée ouvre le résultat sélectionné. Les statuts combinent couleur et libellé. Les préférences système de mouvement réduit et de contraste forcé ont des règles CSS dédiées. L’interface française et anglaise est centralisée dans `ui/messages.js`.
 
 La validation d’une nouvelle vue couvre les deux thèmes, les libellés français et anglais, un parcours clavier, les données absentes et les fenêtres étroites. Contrôler le contenu et les déclencheurs aux dimensions cibles dans la WebView de l’application. Tester les cas de restauration uniquement avec un historique de test.
+
+## Menu du compte
+
+Le bouton de compte est ancré au bas de la navigation. Il réunit l’avatar, le nom et l’offre issue de la licence locale. Lorsque le rail est réduit, l’avatar conserve son libellé accessible. Les groupes du menu séparent le compte, les préférences et l’assistance. La touche Échap restaure le focus sur le bouton. Les flèches, Début et Fin déplacent le focus entre les actions du menu. Un clic extérieur ferme le menu.
+
+Le profil accepte une image PNG, JPEG ou WebP locale. Le type de fichier et les dimensions déclarées sont vérifiés avant décodage. L’aperçu est recadré et exporté en PNG de 128 × 128 px. Les comptes sans photo affichent leurs initiales. Les formulaires de compte, d’appareil et de licence utilisent des dialogues. Les réglages d’apparence et de langue réutilisent la page Paramètres. Le résumé d’assistance contient uniquement la version de l’application, la plateforme et la langue de l’interface.
+
+Les icônes du menu proviennent de Lucide 1.81.0, révision 9fcde889d8ed0c6f739cff76e086c27e072e83ec. Les avis ISC et MIT sont inclus dans ui/LUCIDE-LICENSE.txt. [Source officielle](https://github.com/lucide-icons/lucide/tree/9fcde889d8ed0c6f739cff76e086c27e072e83ec)

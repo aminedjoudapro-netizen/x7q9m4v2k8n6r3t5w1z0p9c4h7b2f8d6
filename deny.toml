@@ -6,7 +6,7 @@ version = 2
 
 [licenses]
 version = 2
-allow = ["MIT","Apache-2.0","BSD-3-Clause","Unicode-3.0","Zlib","CC0-1.0","Unlicense"]
+allow = ["ISC","MIT","Apache-2.0","BSD-3-Clause","Unicode-3.0","Zlib","CC0-1.0","Unlicense"]
 exceptions = [
   { crate = "cssparser@0.37.0", allow = ["MPL-2.0"] },
   { crate = "cssparser-macros@0.7.1", allow = ["MPL-2.0"] },

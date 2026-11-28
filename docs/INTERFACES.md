@@ -11,3 +11,7 @@
 Un capteur inaccessible vaut null. Les octets sont des nombres entiers. Les pourcentages se rapportent à la fenêtre d’échantillonnage du collecteur. findings contient titre, preuve, gravité, confiance et action recommandée. checks expose la couverture et les contrôles indisponibles.
 
 Les quatre commandes sont réservées à la fenêtre locale main par la politique Tauri. Aucun argument IPC n’accepte un chemin ou une commande système.
+
+## Compte
+
+La cinquième commande locale account reçoit un objet request. Les actions state, register, login, logout, profile et password utilisent le magasin de profils du compte Windows. Les actions activate, renameDevice et deactivate utilisent le magasin de licence de cette installation. La désactivation exige confirmed:true ; le renommage et la désactivation exigent une session. La réponse décrit le profil, la version, le plan, son expiration et cet appareil. Les données de test natives sont isolées avec --validation-profile. Le moteur ne traite pas de carte bancaire.
