@@ -17,6 +17,7 @@ struct Snapshot {
     disk_read_bytes_per_sec: Option<f64>,
     disk_write_bytes_per_sec: Option<f64>,
     gpu_name: Option<String>,
+    gpu_percent: Option<f64>,
     battery_present: Option<bool>,
     battery_percent: Option<u8>,
 }
@@ -43,6 +44,7 @@ pub fn snapshot() -> Value {
         "disk_read_bytes_per_sec": data.disk_read_bytes_per_sec,
         "disk_write_bytes_per_sec": data.disk_write_bytes_per_sec,
         "gpu_name": data.gpu_name,
+        "gpu_percent": data.gpu_percent,
         "temperature_c": null,
         "battery_present": data.battery_present,
         "battery_percent": data.battery_percent,
@@ -143,6 +145,7 @@ mod windows {
             (disk_read.is_some() || disk_write.is_some() || cpu_all_groups.is_some())
                 && query.collect()
         });
+        let gpu = crate::performance_sample::GpuWindow::start();
         let cpu_start = (groups == 1).then(processor_times).flatten();
         let start = Instant::now();
 
@@ -151,8 +154,8 @@ mod windows {
         data.gpu_name = primary_display_adapter();
         (data.battery_present, data.battery_percent) = battery();
 
-        if query.is_some() || cpu_start.is_some() {
-            let window = if query.is_some() {
+        if query.is_some() || cpu_start.is_some() || gpu.is_some() {
+            let window = if query.is_some() || gpu.is_some() {
                 PDH_SAMPLE_WINDOW
             } else {
                 NATIVE_SAMPLE_WINDOW
@@ -162,6 +165,7 @@ mod windows {
                 sleep(remaining);
             }
         }
+        data.gpu_percent = gpu.and_then(crate::performance_sample::GpuWindow::finish);
         data.cpu_percent = cpu_start.and_then(|start| start.usage(processor_times()?));
         if let Some(query) = query.filter(Query::collect) {
             data.disk_read_bytes_per_sec = disk_read.and_then(|counter| query.value(counter));

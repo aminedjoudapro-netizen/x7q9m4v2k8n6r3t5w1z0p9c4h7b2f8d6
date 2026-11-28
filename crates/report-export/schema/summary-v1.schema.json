@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SystemWorks Diagnostic Summary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "checks", "findings"],
+  "properties": {
+    "schema": { "const": "systemworks.diagnostic-summary" },
+    "version": { "const": 1 },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "review", "partial", "unavailable", "invalid", "missing"],
+      "properties": {
+        "ok": { "$ref": "#/$defs/count" },
+        "review": { "$ref": "#/$defs/count" },
+        "partial": { "$ref": "#/$defs/count" },
+        "unavailable": { "$ref": "#/$defs/count" },
+        "invalid": { "$ref": "#/$defs/count" },
+        "missing": { "$ref": "#/$defs/count" }
+      }
+    },
+    "findings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["observed"],
+      "properties": {
+        "observed": { "$ref": "#/$defs/count" }
+      }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0, "maximum": 13 }
+  }
+}

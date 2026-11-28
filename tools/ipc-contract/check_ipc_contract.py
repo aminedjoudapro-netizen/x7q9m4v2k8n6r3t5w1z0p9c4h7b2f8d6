@@ -9,7 +9,7 @@ from pathlib import Path
 
 HISTORICAL_COMMANDS = {"scan", "history", "recovery_status", "repair_history"}
 ACCOUNT_COMMAND = "account"
-EDITION_COMMANDS = {"performance_sample", "dns_repair"}
+EDITION_COMMANDS = {"performance_sample", "optimization_snapshot", "dns_repair"}
 
 CSP_SOURCES = {
     "default-src": {"'self'"},
@@ -108,9 +108,9 @@ def validate_account_signature(source, errors):
 
 
 def validate_edition_signatures(source, errors):
-    sample = command_parameters(source, "performance_sample", errors)
-    if sample:
-        errors.append("main.rs: performance_sample must accept no frontend arguments")
+    for command in ("performance_sample", "optimization_snapshot"):
+        if command_parameters(source, command, errors):
+            errors.append(f"main.rs: {command} must accept no frontend arguments")
     repair = command_parameters(source, "dns_repair", errors)
     if repair is not None and (len(repair) != 1 or not re.fullmatch(r"confirmed\s*:\s*bool", repair[0])):
         errors.append("main.rs: dns_repair must accept only confirmed: bool and an optional AppHandle")
@@ -252,7 +252,7 @@ def main():
     parser.add_argument(
         "--require-editions",
         action="store_true",
-        help="Require account and both native edition commands in every IPC declaration",
+        help="Require account and all three native edition commands in every IPC declaration",
     )
     args = parser.parse_args()
     try:

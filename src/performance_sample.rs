@@ -13,6 +13,9 @@ pub fn sample() -> Value {
 }
 
 #[cfg(windows)]
+pub(crate) use windows::GpuWindow;
+
+#[cfg(windows)]
 mod windows {
     use serde_json::{Value, json};
     use std::{
@@ -189,6 +192,26 @@ mod windows {
         // Task Manager utilise aussi le moteur le plus occupé. Le total par moteur
         // additionne les instances des processus exposées par le fournisseur WDDM.
         engines.into_values().max_by(f64::total_cmp)
+    }
+
+    pub(crate) struct GpuWindow {
+        query: Query,
+        counter: PDH_HCOUNTER,
+    }
+
+    impl GpuWindow {
+        pub(crate) fn start() -> Option<Self> {
+            let query = Query::open()?;
+            let counter = query.add(r"\GPU Engine(*)\Utilization Percentage")?;
+            query.collect().then_some(Self { query, counter })
+        }
+
+        pub(crate) fn finish(self) -> Option<f64> {
+            if !self.query.collect() {
+                return None;
+            }
+            gpu(self.query.readings(self.counter)?)
+        }
     }
 
     pub(super) fn collect() -> Option<Value> {

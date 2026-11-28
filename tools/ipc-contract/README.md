@@ -28,11 +28,11 @@ qui exige la présence de la commande dans chaque déclaration.
 python3 tools/ipc-contract/check_ipc_contract.py . --require-account
 ```
 
-Le contrat Refonte complète le contrat Compte avec `performance_sample()` et
+Le contrat Refonte complète le contrat Compte avec `performance_sample()`, `optimization_snapshot()` et
 `dns_repair({confirmed: boolean})`. Il exige leur présence conjointe dans la
-capability locale, le manifeste, le handler et les deux fichiers de permissions
+capability locale, le manifeste, le handler et les trois fichiers de permissions
 générés. Le seul paramètre provenant du frontend est `confirmed` pour le DNS.
-Les deux commandes acceptent un handle Tauri injecté. Le contrôle continue
+Les trois commandes acceptent un handle Tauri injecté. Le contrôle continue
 d’accepter les deux contrats précédents par défaut et rejette un contrat
 Refonte partiellement déclaré.
 

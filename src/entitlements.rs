@@ -31,6 +31,9 @@ mod tests {
         assert_eq!(edition(&Value::from("Advanced")),"Plus");
         assert!(features(&Value::from("Plus")).iter().any(|s|s=="performance_sample"));
         assert!(!features(&Value::from("Plus")).iter().any(|s|s=="advanced_correlation"));
+        for plan in ["Plus", "Standard", "Advanced", "Professional", "Business Standard", "Business Premium", "Enterprise"] {
+            assert!(features(&Value::from(plan)).iter().any(|feature| feature == "optimization_snapshot"), "{plan}");
+        }
         assert_eq!(edition(&Value::from("Enterprise")),"Professional");
     }
 }

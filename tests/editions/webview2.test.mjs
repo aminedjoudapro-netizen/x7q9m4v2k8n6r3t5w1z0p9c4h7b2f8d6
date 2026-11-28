@@ -25,25 +25,62 @@ test("direct edition check on the Windows validation WebView2", {
     const { state, result } = await page.evaluate(async expected => {
       const invoke = window.__TAURI__.core.invoke;
       const state = await invoke("account", { request: { action: "state" } });
-      try {
-        const args = expected === "Free" ? { edition: "Professional", features: ["performance_sample"] } : {};
-        return { state, result: { sample: await invoke("performance_sample", args) } };
-      } catch (error) {
-        return { state, result: { denied: String(error) } };
+      async function probe(command) {
+        const args = expected === "Free" ? { edition: "Professional", features: [command] } : {};
+        try {
+          return { value: await invoke(command, args) };
+        } catch (error) {
+          return { denied: String(error) };
+        }
       }
+      const sample = await probe("performance_sample");
+      const snapshot = await probe("optimization_snapshot");
+      return { state, result: { sample, snapshot } };
     }, scenario);
 
     assert.equal(state.edition, scenario);
     assert(Array.isArray(state.features));
     if (scenario === "Free") {
       assert.deepEqual(state.features, []);
-      assert.equal(result.denied, "edition_required");
+      assert.equal(result.sample.denied, "edition_required");
+      assert.equal(result.snapshot.denied, "edition_required");
     } else {
       assert(state.features.includes("performance_sample"));
       assert(state.features.includes("dns_repair"));
       assert.equal(state.features.includes("advanced_correlation"), scenario === "Professional");
-      const sample = result.sample;
-      assert(sample, result.denied ?? "Missing native sample");
+      assert(state.features.includes("optimization_snapshot"));
+      const snapshot = result.snapshot.value;
+      assert(snapshot, result.snapshot.denied ?? "Missing native process snapshot");
+      assert(Number.isInteger(snapshot.readable) && snapshot.readable >= 0);
+      assert(Number.isInteger(snapshot.unavailable) && snapshot.unavailable >= 0);
+      assert(Array.isArray(snapshot.top));
+      assert.equal(snapshot.top.length, Math.min(5, snapshot.readable));
+      assert.equal(typeof snapshot.working_set_notice?.en, "string");
+      assert.equal(typeof snapshot.working_set_notice?.fr, "string");
+      if (snapshot.memory !== null) {
+        const { total_bytes, available_bytes, used_bytes, load_percent } = snapshot.memory;
+        assert(Number.isSafeInteger(total_bytes) && total_bytes > 0);
+        assert(Number.isSafeInteger(available_bytes) && available_bytes >= 0);
+        assert(Number.isSafeInteger(used_bytes) && used_bytes >= 0);
+        assert.equal(available_bytes + used_bytes, total_bytes);
+        assert(Number.isInteger(load_percent) && load_percent >= 0 && load_percent <= 100);
+      }
+      if (snapshot.memory?.load_percent >= 85) {
+        assert.equal(snapshot.recommendation?.id, "resample_high_memory_usage");
+        assert.equal(typeof snapshot.recommendation.en, "string");
+        assert.equal(typeof snapshot.recommendation.fr, "string");
+      } else {
+        assert.equal(snapshot.recommendation, null);
+      }
+      let previous = Infinity;
+      for (const process of snapshot.top) {
+        assert(typeof process.name === "string" && process.name.length > 0);
+        assert(Number.isSafeInteger(process.working_set_bytes) && process.working_set_bytes >= 0);
+        assert(process.working_set_bytes <= previous);
+        previous = process.working_set_bytes;
+      }
+      const sample = result.sample.value;
+      assert(sample, result.sample.denied ?? "Missing native sample");
       if (sample.sample_window_ms === null) {
         assert.equal(sample.cpu_cores, null);
         assert.equal(sample.gpu_percent, null);

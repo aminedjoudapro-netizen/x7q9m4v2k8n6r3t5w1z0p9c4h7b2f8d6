@@ -11,11 +11,12 @@ function start(license) {
 for (const license of ["missing", "invalid", "expired", "free"]) {
   test(`direct requests with ${license} license cannot claim an edition`, async () => {
     const { invoke, effects } = start(license);
-    const forged = { edition: "Professional", features: { performance_sample: true, dns_repair: true } };
+    const forged = { edition: "Professional", features: { performance_sample: true, dns_repair: true, optimization_snapshot: true } };
     assert.equal((await invoke("account", { request: { action: "state" } })).edition, "Free");
     await assert.rejects(invoke("performance_sample", forged), /fixture-edition-denied/);
+    await assert.rejects(invoke("optimization_snapshot", forged), /fixture-edition-denied/);
     await assert.rejects(invoke("dns_repair", { ...forged, confirmed: true }), /fixture-edition-denied/);
-    assert.deepEqual(effects, { samples: 0, repairs: 0 });
+    assert.deepEqual(effects, { samples: 0, repairs: 0, snapshots: 0 });
   });
 }
 
@@ -25,12 +26,14 @@ for (const license of ["plus", "professional"]) {
     const sample = await invoke("performance_sample");
     assert.deepEqual(sample.cpu_cores, [{ group: 0, index: 0, percent: 20 }]);
     assert.equal(sample.gpu_percent, null);
+    const snapshot = await invoke("optimization_snapshot");
+    assert.deepEqual(snapshot.top, [{ name: "fixture.exe", working_set_bytes: 4096 }]);
     for (const confirmed of [undefined, false, "true", 1, null]) {
       await assert.rejects(invoke("dns_repair", { confirmed }), /fixture-consent-required/);
     }
-    assert.deepEqual(effects, { samples: 1, repairs: 0 });
+    assert.deepEqual(effects, { samples: 1, repairs: 0, snapshots: 1 });
     assert.equal((await invoke("dns_repair", { confirmed: true })).state, "simulated");
-    assert.deepEqual(effects, { samples: 1, repairs: 1 });
+    assert.deepEqual(effects, { samples: 1, repairs: 1, snapshots: 1 });
   });
 }
 

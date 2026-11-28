@@ -4,10 +4,10 @@ export function installEditionFixture({
 } = {}, target = globalThis) {
   const edition = license === "plus" ? "Plus" : license === "professional" ? "Professional" : "Free";
   const allowed = edition !== "Free";
-  const features = allowed ? ["performance_sample", "dns_repair"] : [];
+  const features = allowed ? ["performance_sample", "dns_repair", "optimization_snapshot"] : [];
   if (edition === "Professional") features.push("advanced_correlation");
   const requests = [];
-  const effects = { samples: 0, repairs: 0 };
+  const effects = { samples: 0, repairs: 0, snapshots: 0 };
 
   target.localStorage?.setItem("systemworks-ui-v1", JSON.stringify({
     language, theme, reduceMotion: true
@@ -38,6 +38,15 @@ export function installEditionFixture({
           cpu_cores: [{ group: 0, index: 0, percent: 20 }],
           gpu_percent: null,
           sample_window_ms: 250
+        };
+      case "optimization_snapshot":
+        if (!allowed) throw new Error("fixture-edition-denied");
+        effects.snapshots++;
+        return {
+          top: [{ name: "fixture.exe", working_set_bytes: 4096 }], readable: 1, unavailable: 0,
+          memory: { total_bytes: 16384, available_bytes: 8192, used_bytes: 8192, load_percent: 50 },
+          working_set_notice: { en: "Synthetic snapshot", fr: "Relevé synthétique" },
+          recommendation: null
         };
       case "dns_repair":
         if (args?.confirmed !== true) throw new Error("fixture-consent-required");

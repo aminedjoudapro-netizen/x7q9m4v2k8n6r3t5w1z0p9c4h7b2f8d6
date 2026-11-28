@@ -15,8 +15,8 @@ test("published native edition catalogue", { skip: historical && process.env.SYS
     const editions = JSON.parse(await read("commercial/editions.json"));
     assert.deepEqual(Object.keys(editions).sort(), ["Free", "Plus", "Professional"]);
     assert.deepEqual(editions.Free, []);
-    assert.deepEqual([...editions.Plus].sort(), ["dns_repair", "performance_sample"]);
-    assert.deepEqual([...editions.Professional].sort(), ["advanced_correlation", "dns_repair", "performance_sample"]);
+    assert.deepEqual([...editions.Plus].sort(), ["dns_repair", "optimization_snapshot", "performance_sample"]);
+    assert.deepEqual([...editions.Professional].sort(), ["advanced_correlation", "dns_repair", "optimization_snapshot", "performance_sample"]);
   }
 );
 
@@ -51,6 +51,11 @@ test("native handlers authorize the local signed edition before dispatch", {
     /device_store\(&app\)\s*\?/,
     /entitlements::require\(&dir,\s*"performance_sample"\)\s*\?/,
     /performance_sample::sample\(\)/
+  ]);
+  appearsInOrder(body(main, "optimization_snapshot"), [
+    /device_store\(&app\)\s*\?/,
+    /entitlements::require\(&dir,\s*"optimization_snapshot"\)\s*\?/,
+    /process_pressure::snapshot\(\)/
   ]);
   appearsInOrder(body(main, "dns_repair"), [
     /if\s+!confirmed\s*\{\s*return\s+Err\("dns_confirmation_required"/,

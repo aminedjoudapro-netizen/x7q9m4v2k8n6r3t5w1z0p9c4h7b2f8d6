@@ -51,10 +51,11 @@ node --test tests/editions/webview2.test.mjs
 
 Relancer avec l’édition attendue pour chaque profil de test. La suite se
 connecte uniquement à une fenêtre Tauri locale, lit le compte puis invoque
-directement `performance_sample`. En Free, le client doit refuser avec
+directement `performance_sample` et `optimization_snapshot`. En Free, le client doit refuser avec
 `edition_required`, même si les arguments prétendent représenter
 Professional. En Plus et Professional, le résultat doit respecter le
-contrat de mesures, y compris les capteurs indisponibles. L’état du compte
+contrat de mesures, y compris les capteurs indisponibles, et le classement
+des cinq plus grands ensembles de travail accessibles au maximum. L’état du compte
 peut initialiser le magasin du profil de validation.
 
 Les appels natifs à `dns_repair` restent exclus de cette suite, car une

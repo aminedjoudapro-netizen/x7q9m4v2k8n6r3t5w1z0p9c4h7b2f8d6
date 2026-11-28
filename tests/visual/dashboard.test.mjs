@@ -122,7 +122,7 @@ for (const language of ["fr", "en"]) {
           await checkWidth(page);
 
           const { effects, cspViolations } = await page.evaluate(() => window.editionTest);
-          assert.deepEqual(effects, { samples: 0, repairs: 0 });
+          assert.deepEqual(effects, { samples: 0, repairs: 0, snapshots: 0 });
           assert.deepEqual(cspViolations, []);
           assert.deepEqual(pageErrors, []);
           assert.deepEqual(requests, []);

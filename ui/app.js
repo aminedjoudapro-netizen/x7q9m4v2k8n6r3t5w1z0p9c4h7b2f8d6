@@ -369,7 +369,7 @@ function overview(t) {
     el("section", { className: "resource-section dashboard-resources" },
       sectionHead(t.resources, button(t.hardwareLink, "arrow", () => show("hardware"), { kind: "link" })),
       el("div", { className: "dashboard-snapshot" }, healthPanel(t, labels, latest, rows), dashboardCards(latest, t))),
-    el("nav", {className:"dashboard-shortcuts", "aria-label": t.toolsNav},
+    el("div", {className:"dashboard-shortcuts"},
       ["repairs","optimization","gaming"].map(key => button(t[key], "arrow", () => show(key), {kind:"secondary"}))),
     el("div", { className: "dashboard-grid" },
       incidentsPanel(t, latest, rows),
