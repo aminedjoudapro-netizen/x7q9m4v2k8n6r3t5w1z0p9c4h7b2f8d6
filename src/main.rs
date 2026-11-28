@@ -1,12 +1,21 @@
 #![windows_subsystem = "windows"]
 
 use serde_json::Value;
+use std::sync::Mutex;
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicBool, Ordering},
 };
 use systemworks::recovery::Store;
 use tauri::Manager;
+
+// Tauri can dispatch multiple read commands concurrently. Serialize short disk operations
+// inside this process while preserving the filesystem lock against external writers.
+static HISTORY_GATE: Mutex<()> = Mutex::new(());
+fn with_store<T>(dir: &std::path::Path, operation: impl FnOnce(&Store) -> Result<T, String>) -> Result<T, String> {
+    let _gate = HISTORY_GATE.lock().map_err(|_| "History worker interrupted")?;
+    operation(&Store::open(dir)?)
+}
 
 static SCANNING: AtomicBool = AtomicBool::new(false);
 struct ScanGuard;
@@ -47,7 +56,9 @@ async fn scan(app: tauri::AppHandle) -> Result<Value, String> {
     }
     background(move || {
         let _guard = ScanGuard;
-        systemworks::scan_and_save(&dir)
+        let report = systemworks::collect()?;
+        with_store(&dir, |store| store.append(report.clone()))?;
+        Ok(report)
     })
     .await
 }
@@ -55,19 +66,19 @@ async fn scan(app: tauri::AppHandle) -> Result<Value, String> {
 #[tauri::command]
 async fn history(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
     let dir = data(&app)?;
-    background(move || Store::open(&dir)?.history()).await
+    background(move || with_store(&dir, Store::history)).await
 }
 
 #[tauri::command]
 async fn recovery_status(app: tauri::AppHandle) -> Result<Value, String> {
     let dir = data(&app)?;
-    background(move || Store::open(&dir)?.status()).await
+    background(move || with_store(&dir, Store::status)).await
 }
 
 #[tauri::command]
 async fn repair_history(app: tauri::AppHandle, confirmed: bool) -> Result<Value, String> {
     let dir = data(&app)?;
-    background(move || Store::open(&dir)?.repair(confirmed)).await
+    background(move || with_store(&dir, |store| store.repair(confirmed))).await
 }
 
 fn main() {
