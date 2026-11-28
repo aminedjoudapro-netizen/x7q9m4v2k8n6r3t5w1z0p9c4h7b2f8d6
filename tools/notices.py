@@ -21,7 +21,7 @@ def main():
                "Les textes et attributions présents dans les archives originales sont fournis dans THIRD_PARTY_LICENSES.zip.",
                "Le dossier sources/ de cette archive contient les cinq distributions sources MPL exactes, non modifiées.",
                "La nomenclature logicielle et les empreintes SHA-256 figurent dans docs/SBOM.cdx.json.",
-               "Les ic�nes Lucide 1.81.0 conservent les avis ISC et MIT dans le dossier lucide/ de l�archive.",
+               "Les icônes Lucide 1.81.0 conservent les avis ISC et MIT dans le dossier lucide/ de cette archive.",
                "Le moteur WebView2 préinstallé et les polices système restent fournis par Windows.",
                "Le programme d’installation contient le stub de NSIS. Voir aussi NSIS-COPYING dans l’archive.",
                "", "| Composant | Version | Déclaration de licence | Projet |", "|---|---|---|---|"]
