@@ -2,6 +2,8 @@
 
 #![forbid(unsafe_code)]
 
+pub mod adapter;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObservationKind {
     UnexpectedRestart,
