@@ -1,0 +1,40 @@
+# Système de design SystemWorks
+
+## Identité et disposition
+
+Le ruban « S » est redessiné en SVG d’après le visuel SystemWorks fourni. Le fichier `ui/logo.svg` porte le symbole seul. Le mot-symbole est composé en Segoe UI Variable, avec Segoe UI puis la police système en repli. Les glyphes fonctionnels et l’illustration de l’analyse sont dessinés pour SystemWorks dans `ui/icons.js`. Les fichiers de polices et les collections d’icônes externes restent hors du paquet.
+
+La fenêtre conserve les commandes et l’ancrage natifs de Windows. Dans le contenu, une barre latérale persistante maintient les destinations visibles, et la barre supérieure donne le contexte courant et l’accès à la recherche. Les libellés de la barre latérale peuvent être masqués. Aux largeurs étroites, la barre offre un rail d’icônes et les panneaux passent en colonnes empilées.
+
+Le thème sombre constitue le réglage initial. Le thème clair et l’option Windows sont disponibles dans Paramètres. Les surfaces sont peu ombrées, avec des bordures fines et un rayon de 13 px. Le panneau d’analyse utilise une illustration de balayage statique. Les arcs de mesure représentent la part mesurée du total et restent accompagnés d’une valeur textuelle.
+
+| Rôle | Sombre | Clair |
+| --- | --- | --- |
+| Fond | `#0B1120` | `#F2F5FA` |
+| Surface | `#111B2D` | `#FFFFFF` |
+| Texte | `#F2F6FF` | `#172339` |
+| Texte secondaire | `#A7B6CE` | `#465976` |
+| Bouton principal | `#2862D7` | `#2059C5` |
+| Focus clavier | `#87C7FF` | `#1356B9` |
+| Succès | `#8CDFBC` | `#146B4A` |
+| À examiner | `#FFD291` | `#804310` |
+| Erreur | `#FFA2AB` | `#912840` |
+
+## Parcours
+
+- **Vue d’ensemble**. Lance une analyse à la demande, donne le dernier bilan enregistré, montre les ressources système et remet les constats en contexte. Les incidents et bilans récents ouvrent leurs détails.
+- **Diagnostics**. Sépare les constats et recommandations des vérifications Windows. Les lignes se développent pour afficher les preuves, le statut, la confiance ou les détails fournis.
+- **Matériel**. Montre le processeur, la mémoire et le stockage lors du dernier relevé, ainsi que l’adaptateur d’affichage actif et la température si disponible. Le graphique navigable au clavier utilise les vingt derniers bilans au maximum. Chaque repère représente un relevé. Une donnée absente laisse une interruption dans la série.
+- **Historique**. Donne accès aux rapports locaux et aux valeurs mesurées lors de chaque analyse.
+- **Récupération**. Présente l’état des rapports actifs et la possibilité de restaurer une sauvegarde valide. La boîte de confirmation précise les conséquences pour les rapports postérieurs à la sauvegarde, avec le bouton d’annulation sélectionné par défaut.
+- **Paramètres**. La langue de l’interface, le thème, la réduction des animations et l’état du rail sont enregistrés dans le profil local de la WebView.
+
+Le regroupement du bilan donne priorité aux constats de gravité avertissement, erreur ou critique et aux contrôles à examiner. Si aucun n’est présent et qu’une vérification est indisponible, partielle ou absente, le bilan indique une couverture partielle. Si toutes les vérifications présentes ont abouti, le statut indique que les contrôles ont pris fin. Les mesures absentes affichent « Indisponible » et les arcs restent neutres.
+
+Les valeurs de mémoire et de stockage proviennent des mêmes couples utilisés/total ou libres/total que les détails. Les unités de taille sont binaires. Le processeur est un instantané. Les valeurs de stockage concernent le volume Windows et l’espace accessible au compte qui exécute l’application. Les détails techniques sont conservés dans la langue fournie par le moteur ou Windows.
+
+## Accessibilité et validation
+
+La navigation utilise des boutons nommés, un repère de destination active, un lien d’accès direct au contenu et un indicateur de focus. Les dialogues natifs gèrent l’échappement et le retour au contrôle d’origine. Dans la recherche, Ctrl+K ouvre la palette, les flèches parcourent les résultats et Entrée ouvre le résultat sélectionné. Les statuts combinent couleur et libellé. Les préférences système de mouvement réduit et de contraste forcé ont des règles CSS dédiées. L’interface française et anglaise est centralisée dans `ui/messages.js`.
+
+La validation d’une nouvelle vue couvre les deux thèmes, les libellés français et anglais, un parcours clavier, les données absentes et les fenêtres étroites. Contrôler le contenu et les déclencheurs aux dimensions cibles dans la WebView de l’application. Tester les cas de restauration uniquement avec un historique de test.

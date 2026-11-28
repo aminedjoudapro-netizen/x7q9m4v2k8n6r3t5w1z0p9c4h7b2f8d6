@@ -1,0 +1,557 @@
+import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
+import { icon, scopeArtwork } from "./icons.js";
+import { languages } from "./messages.js";
+import {
+  checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
+  metricCards, reportBadge, reportRows, reportState, trendPanel
+} from "./reports.js";
+
+const sidebar = document.querySelector("#sidebar");
+const toolbar = document.querySelector("#toolbar");
+const workspace = document.querySelector("#content");
+const page = document.querySelector("#page");
+const searchDialog = document.querySelector("#search-dialog");
+const repairDialog = document.querySelector("#repair-dialog");
+const status = document.querySelector("#status");
+const toast = document.querySelector("#toast");
+const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+const preferenceKey = "systemworks-ui-v1";
+const nav = [
+  ["overview", "overview"], ["diagnostics", "diagnostic"], ["hardware", "hardware"],
+  ["history", "history"], ["recovery", "recovery"], ["settings", "settings"]
+];
+
+function readPreferences() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(preferenceKey)) ?? {};
+  } catch {
+    // Keep defaults if the browser profile is unavailable or the data was invalid.
+  }
+  return {
+    language: saved.language === "en" ? "en" : "fr",
+    theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : "dark",
+    collapsed: saved.collapsed === true,
+    reduceMotion: saved.reduceMotion === true
+  };
+}
+
+const preferences = readPreferences();
+const state = {
+  route: "overview", reports: [], report: null, recovery: null,
+  activity: "initialize", error: null, toastTimer: null
+};
+
+function invoke(command, args) {
+  const core = window.__TAURI__?.core;
+  if (!core?.invoke) throw new Error("desktop-runtime");
+  return core.invoke(command, args);
+}
+
+function copy() {
+  return languages[preferences.language];
+}
+
+function setTheme() {
+  const theme = preferences.theme === "system" ? (scheme.matches ? "dark" : "light") : preferences.theme;
+  document.documentElement.dataset.theme = theme;
+}
+
+function changePreference(key, value, focusId) {
+  preferences[key] = value;
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify(preferences));
+  } catch {
+    notify("preferenceUnavailable");
+  }
+  render();
+  if (focusId) document.getElementById(focusId)?.focus();
+}
+
+function notify(key) {
+  clearTimeout(state.toastTimer);
+  const message = copy()[key];
+  status.textContent = message;
+  toast.replaceChildren(icon(key === "preferenceUnavailable" ? "info" : "check"), el("span", {}, message));
+  toast.hidden = false;
+  state.toastTimer = setTimeout(() => { toast.hidden = true; }, 4500);
+}
+
+function errorBanner(t) {
+  if (!state.error) return null;
+  const { key, detail } = state.error;
+  return el("aside", { className: "notice danger", role: "alert" },
+    icon("warning"), el("div", {},
+      el("strong", {}, t[key]),
+      detail ? el("details", {},
+        el("summary", {}, t.showDetails), el("p", {}, detail)
+      ) : null
+    ),
+    button(t.close, "close", () => { state.error = null; render(); focusPage(); }, { kind: "quiet", iconOnly: true })
+  );
+}
+
+function fail(error, key) {
+  const detail = typeof error === "string" ? error : error?.message;
+  if (detail === "desktop-runtime") {
+    state.error = { key: "disconnected" };
+  } else {
+    state.error = { key, detail: detail?.slice(0, 1200) };
+  }
+}
+
+function show(route, report = null, focus = true) {
+  state.route = route;
+  state.report = report;
+  render();
+  workspace.scrollTop = 0;
+  if (focus) focusPage();
+}
+
+function focusPage() {
+  page.querySelector("h1")?.focus({ preventScroll: true });
+}
+
+function showDetail(id) {
+  show("diagnostics", null, false);
+  const detail = document.getElementById(id);
+  if (!detail) return focusPage();
+  detail.open = true;
+  detail.querySelector("summary")?.focus();
+}
+
+function showReport(report) {
+  show("report", report);
+}
+
+function toggleSidebar() {
+  changePreference("collapsed", !preferences.collapsed, "sidebar-toggle");
+}
+
+function sidebarUI(t) {
+  const makeNav = ([key, symbol]) => {
+    const active = state.route === key || (key === "history" && state.route === "report");
+    return el("button", {
+      type: "button", className: "nav-button", title: t[key], "aria-label": t[key],
+      "aria-current": active ? "page" : null, onClick: () => show(key)
+    }, icon(symbol, 19), el("span", { className: "nav-label" }, t[key]));
+  };
+
+  sidebar.replaceChildren(
+    el("button", { type: "button", className: "brand", "aria-label": "SystemWorks", onClick: () => show("overview") },
+      el("img", { src: "logo.svg", width: 33, height: 33, alt: "" }),
+      el("span", { className: "brand-name" }, "System", el("strong", {}, "Works"))
+    ),
+    el("nav", { className: "nav-group", "aria-label": t.systemNav },
+      el("p", { className: "nav-group-label", "aria-hidden": "true" }, t.systemNav),
+      nav.slice(0, 3).map(makeNav)
+    ),
+    el("nav", { className: "nav-group workspace-nav", "aria-label": t.toolsNav },
+      el("p", { className: "nav-group-label", "aria-hidden": "true" }, t.toolsNav),
+      nav.slice(3, 5).map(makeNav)
+    ),
+    el("div", { className: "sidebar-foot" }, makeNav(nav[5]),
+      el("div", { className: "local-note", title: t.local },
+        icon("shield", 17), el("span", { className: "nav-label" }, t.local)
+      )
+    )
+  );
+}
+
+function toolbarUI(t) {
+  const isCollapsed = preferences.collapsed;
+  const location = state.route === "report" ? t.history : t[state.route];
+  const toggle = button(isCollapsed ? t.expandSidebar : t.collapseSidebar, "panel", toggleSidebar,
+    { kind: "quiet", iconOnly: true, id: "sidebar-toggle", "aria-pressed": isCollapsed ? "true" : "false" });
+  toolbar.replaceChildren(
+    toggle,
+    el("div", { className: "toolbar-trail" },
+      el("span", {}, "SystemWorks"), icon("chevron", 13), el("strong", {}, location)
+    ),
+    el("button", { type: "button", className: "search-trigger", title: "Ctrl+K", "aria-label": t.search,
+      "aria-keyshortcuts": "Control+k", onClick: openSearch },
+      icon("search", 17), el("span", {}, t.search), el("kbd", { "aria-hidden": "true" }, "Ctrl K")
+    )
+  );
+}
+
+function heading(title, subtitle, action) {
+  return el("div", { className: "page-heading" },
+    el("div", {}, el("h1", { tabindex: -1 }, title), el("p", {}, subtitle)), action);
+}
+
+function scanButton(t, kind = "primary") {
+  const scanning = state.activity === "scan";
+  return button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
+    { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null });
+}
+
+function heroState(stateKey) {
+  return {
+    pending: ["noScanTitle", "noScanDescription"],
+    clear: ["clearTitle", "clearDescription"],
+    review: ["reviewTitle", "reviewDescription"],
+    partial: ["partialTitle", "partialDescription"]
+  }[stateKey];
+}
+
+function heroPanel(t, report) {
+  const key = reportState(report);
+  const [title, description] = heroState(key);
+  const scanInProgress = state.activity === "scan";
+  const date = report ? el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, preferences.language)) : t.noSavedScan;
+  const metadata = el("div", { className: "hero-facts" },
+    el("span", {}, icon("clock", 16), date),
+    report ? el("span", {}, icon("list", 16), checkCount(t, checks(report).length)) : null);
+  return el("section", { className: "hero" },
+    scopeArtwork(),
+    el("div", { className: "hero-content" },
+      reportBadge(key, t),
+      el("h2", {}, scanInProgress ? t.scanRunning : t[title]),
+      el("p", {}, scanInProgress ? t.busyDescription : t[description]),
+      el("div", { className: "hero-actions" }, scanButton(t), metadata)
+    )
+  );
+}
+
+function incidentsPanel(t, report) {
+  const rows = findings(report);
+  const content = rows.length ? el("ul", { className: "incident-list" }, rows.slice(0, 2).map(entry =>
+    el("li", {},
+      el("button", { type: "button", className: "incident-row", onClick: () => showDetail(`finding-${entry.index}`) },
+        el("span", { className: `tile-icon ${entry.severity === "info" ? "info-tile" : "warn-tile"}` },
+          icon(entry.severity === "info" ? "info" : "warning")),
+        el("span", { className: "incident-text" }, el("strong", {}, entry.title),
+          el("span", {}, entry.recommendation || t.noRecommendation)), icon("chevron", 16)
+      )
+    )
+  )) : emptyLine("shield", report ? t.noFindings : t.firstScanFindings);
+  return el("section", { className: "card panel dashboard-panel" },
+    sectionHead(t.incidents, button(t.diagnosticsLink, "arrow", () => show("diagnostics"), { kind: "link" })),
+    content
+  );
+}
+
+function overview(t) {
+  const latest = state.reports[0];
+  const attention = state.recovery && (state.recovery.can_repair || ["corrupt", "unrecoverable"].includes(state.recovery.state));
+  return [
+    heading(t.dashboardTitle, t.dashboardSubtitle),
+    attention ? el("aside", { className: "notice caution" }, icon("warning"), el("strong", {}, t.repairNeeded),
+      button(t.recoveryLink, "arrow", () => show("recovery"), { kind: "link" })) : null,
+    heroPanel(t, latest),
+    el("section", { className: "resource-section" },
+      sectionHead(t.resources, button(t.hardwareLink, "arrow", () => show("hardware"), { kind: "link" })),
+      metricCards(latest, t, preferences.language)),
+    el("div", { className: "dashboard-grid" },
+      incidentsPanel(t, latest),
+      el("section", { className: "card panel dashboard-panel" },
+        sectionHead(t.recent, button(t.historyLink, "arrow", () => show("history"), { kind: "link" })),
+        reportRows(state.reports.slice(0, 2), t, preferences.language, showReport, true)))
+  ];
+}
+
+function diagnostics(t) {
+  const report = state.reports[0];
+  return [
+    heading(t.diagnostics, t.diagnosticsSubtitle, scanButton(t)),
+    report ? reportSummary(t, report) : null,
+    report ? diagnosticDetails(report, t)
+      : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))
+  ];
+}
+
+function reportSummary(t, report) {
+  return el("div", { className: "report-summary" },
+    reportBadge(reportState(report), t),
+    el("span", {}, icon("clock", 16), el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, preferences.language))),
+    el("span", {}, icon("list", 16), checkCount(t, checks(report).length)),
+    el("span", {}, icon("info", 16), findingCount(t, findings(report).length))
+  );
+}
+
+function hardware(t) {
+  const latest = state.reports[0];
+  return [
+    heading(t.hardware, t.hardwareSubtitle, scanButton(t)),
+    el("section", { className: "resource-section" },
+      sectionHead(t.resources, latest
+        ? el("time", { className: "section-date", datetime: latest.timestamp }, dateLabel(latest.timestamp, preferences.language)) : null),
+      metricCards(latest, t, preferences.language)),
+    componentDetails(latest, t, preferences.language),
+    trendPanel(state.reports, t, preferences.language)
+  ];
+}
+
+function history(t) {
+  return [heading(t.history, t.historySubtitle),
+    el("section", { className: "card panel" },
+      sectionHead(t.reportHistory, null),
+      reportRows(state.reports, t, preferences.language, showReport)
+    )];
+}
+
+function reportPage(t) {
+  const report = state.report;
+  if (!report) return history(t);
+  return [
+    heading(t.reportTitle, t.reportSubtitle, button(t.back, "back", () => show("history"))),
+    reportSummary(t, report),
+    metricCards(report, t, preferences.language),
+    diagnosticDetails(report, t)
+  ];
+}
+
+function recovery(t) {
+  const health = state.recovery;
+  const recoveryKey = health?.state ?? "recoveryUnknown";
+  const healthy = recoveryKey === "healthy";
+  const usesBackup = health?.can_repair === true;
+  const description = recoveryKey === "missing" && !usesBackup ? t.recoverMissingDetail : t[`${recoveryKey}Detail`];
+  return [
+    heading(t.recovery, t.recoverySubtitle,
+      button(t.checkAgain, state.activity === "refresh" ? "spin" : "recovery", refresh,
+        { disabled: state.activity !== null, kind: state.activity === "refresh" ? "secondary is-busy" : "secondary" })),
+    el("section", { className: "card panel" }, sectionHead(t.recoveryStatus, null),
+      el("div", { className: "recovery-state" }, icon(healthy ? "shield" : "info", 27), el("div", {},
+        badge(t[recoveryKey], healthy ? "good" : usesBackup ? "caution" : "neutral"), el("p", {}, description)))),
+    el("section", { className: "card panel" },
+      sectionHead(usesBackup ? t.repairAvailable : t.repairUnavailable, null,
+        usesBackup ? t.repairAvailableDetail : t.repairUnavailableDetail),
+      usesBackup ? button(state.activity === "repair" ? t.repairRunning : t.repairTitle,
+        state.activity === "repair" ? "spin" : "recovery", askRepair, {
+          kind: state.activity === "repair" ? "primary is-busy" : "primary", disabled: state.activity !== null
+        }) : null)
+  ];
+}
+
+function preferenceRow(label, description, input) {
+  return el("div", { className: "preference-row" },
+    el("div", {}, el("label", { for: input.id }, label), description ? el("p", {}, description) : null),
+    input);
+}
+
+function selectPreference(key, choices) {
+  const select = el("select", { id: `preference-${key}` },
+    choices.map(([value, text]) => el("option", { value, selected: preferences[key] === value }, text)));
+  select.addEventListener("change", () => changePreference(key, select.value, select.id));
+  return select;
+}
+
+function settings(t) {
+  const lang = selectPreference("language", [["fr", "Français"], ["en", "English"]]);
+  const theme = selectPreference("theme", [["dark", t.dark], ["light", t.light], ["system", t.system]]);
+  const motion = el("input", { id: "preference-motion", type: "checkbox", checked: preferences.reduceMotion });
+  motion.addEventListener("change", () => changePreference("reduceMotion", motion.checked, motion.id));
+  return [
+    heading(t.settings, t.settingsSubtitle),
+    el("section", { className: "card panel" }, sectionHead(t.appearance, null),
+      preferenceRow(t.theme, t.themeDescription, theme),
+      preferenceRow(t.interfaceLanguage, null, lang),
+      preferenceRow(t.animations, t.animationDescription, motion))
+  ];
+}
+
+function render() {
+  const t = copy();
+  document.documentElement.lang = preferences.language;
+  document.documentElement.dataset.reduceMotion = String(preferences.reduceMotion);
+  document.querySelector("#shell").classList.toggle("sidebar-collapsed", preferences.collapsed);
+  document.querySelector("#skip-link").textContent = t.skip;
+  setTheme();
+  sidebarUI(t);
+  toolbarUI(t);
+  const renderPage = { overview, diagnostics, hardware, history, report: reportPage, recovery, settings }[state.route];
+  const body = renderPage(t);
+  page.replaceChildren(...[body[0], errorBanner(t),
+    state.activity === "initialize" ? el("p", { className: "notice initial-info", role: "status" }, icon("spin", 17), t.initializing) : null,
+    ...body.slice(1)].filter(Boolean));
+}
+
+function normalize(text) {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+function openSearch() {
+  const t = copy();
+  const latest = state.reports[0];
+  const searchInput = el("input", { type: "search", id: "search-query", placeholder: t.searchPlaceholder, "aria-label": t.search, autofocus: true });
+  const results = el("div", { className: "search-results" });
+  const groups = [
+    [t.searchPages, nav.map(([key, symbol]) => [t[key], symbol, () => show(key)])],
+    [t.searchReport, [
+      ...findings(latest).map(entry => [entry.title, "warning", () => showDetail(`finding-${entry.index}`)]),
+      ...checks(latest).map((entry, index) => [entry.name, "list", () => showDetail(`check-${index}`)])
+    ]]
+  ];
+  const update = () => {
+    const term = normalize(searchInput.value.trim());
+    const groupedResults = groups.map(([label, items]) => {
+      const matches = items.filter(([name]) => normalize(name).includes(term));
+      if (!matches.length) return null;
+      return el("section", {}, el("h3", {}, label),
+        matches.map(([name, symbol, action]) =>
+          button(name, symbol, () => { searchDialog.close(); action(); }, { kind: "search-result" })));
+    });
+    results.replaceChildren(...(groupedResults.some(Boolean) ? groupedResults.filter(Boolean) : [emptyLine("search", t.searchEmpty)]));
+  };
+  searchInput.addEventListener("input", update);
+  searchInput.addEventListener("keydown", event => {
+    const first = results.querySelector("button");
+    if (!first) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      first.click();
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  results.addEventListener("keydown", event => {
+    if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    const choices = Array.from(results.querySelectorAll("button"));
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const currentIndex = choices.indexOf(document.activeElement);
+    if (currentIndex < 0) return;
+    event.preventDefault();
+    (choices[currentIndex + step] ?? searchInput).focus();
+  });
+  searchDialog.setAttribute("aria-labelledby", "search-title");
+  searchDialog.replaceChildren(el("header", { className: "dialog-head" },
+    el("h2", { id: "search-title" }, t.search),
+    button(t.close, "close", () => searchDialog.close(), { kind: "quiet", iconOnly: true })),
+    el("div", { className: "search-field" }, icon("search", 19), searchInput),
+    results);
+  update();
+  searchDialog.showModal();
+}
+
+function askRepair() {
+  if (state.activity !== null || state.recovery?.can_repair !== true) return;
+  const t = copy();
+  repairDialog.setAttribute("aria-labelledby", "repair-title");
+  repairDialog.setAttribute("aria-describedby", "repair-description");
+  repairDialog.replaceChildren(
+    el("header", { className: "dialog-head" }, el("h2", { id: "repair-title" }, t.repairTitle)),
+    el("p", { id: "repair-description" }, t.repairConsent),
+    el("div", { className: "dialog-actions" },
+      button(t.cancel, null, () => repairDialog.close(), { autofocus: true }),
+      button(t.repairConfirm, "recovery", () => { repairDialog.close(); void repairHistory(); }, { kind: "primary" })));
+  repairDialog.showModal();
+}
+
+function recoveryResult(result) {
+  if (!result || !["healthy", "missing", "corrupt", "unrecoverable"].includes(result.state) ||
+      typeof result.can_repair !== "boolean") throw new Error(copy().renderError);
+  return result;
+}
+
+async function loadData() {
+  const [historyResult, integrityResult] = await Promise.allSettled([
+    Promise.resolve().then(() => invoke("history")),
+    Promise.resolve().then(() => invoke("recovery_status"))
+  ]);
+  let error;
+  try {
+    if (integrityResult.status === "rejected") throw integrityResult.reason;
+    state.recovery = recoveryResult(integrityResult.value);
+  } catch (cause) {
+    error = cause;
+  }
+  try {
+    if (historyResult.status === "rejected") throw historyResult.reason;
+    if (!Array.isArray(historyResult.value) || !historyResult.value.every(isReport)) throw new Error(copy().renderError);
+    state.reports = historyResult.value;
+  } catch (cause) {
+    error ??= cause;
+  }
+  if (error !== undefined) throw error;
+}
+
+async function refresh() {
+  if (state.activity !== null) return;
+  state.activity = "refresh";
+  state.error = null;
+  render();
+  try {
+    await loadData();
+  } catch (error) {
+    fail(error, "refreshError");
+  } finally {
+    state.activity = null;
+    render();
+    if (state.route === "recovery") focusPage();
+  }
+}
+
+async function runScan() {
+  if (state.activity !== null) return;
+  state.activity = "scan";
+  state.error = null;
+  status.textContent = copy().scanStartStatus;
+  render();
+  try {
+    const report = await invoke("scan");
+    if (!isReport(report)) throw new Error(copy().renderError);
+    state.reports = [report, ...state.reports.filter(item => item.timestamp !== report.timestamp)];
+    notify("scanSuccess");
+    try {
+      await loadData();
+    } catch (error) {
+      fail(error, "refreshError");
+    }
+  } catch (error) {
+    try {
+      state.recovery = recoveryResult(await invoke("recovery_status"));
+    } catch {
+      // The scan error remains the primary failure.
+    }
+    fail(error, "scanError");
+  } finally {
+    state.activity = null;
+    render();
+    if (["overview", "hardware", "diagnostics"].includes(state.route)) focusPage();
+  }
+}
+
+async function repairHistory() {
+  if (state.activity !== null || state.recovery?.can_repair !== true) return;
+  state.activity = "repair";
+  state.error = null;
+  status.textContent = copy().repairRunning;
+  render();
+  try {
+    state.recovery = recoveryResult(await invoke("repair_history", { confirmed: true }));
+    if (state.recovery.state !== "healthy") throw new Error(copy()[`${state.recovery.state}Detail`]);
+    notify("repairDone");
+    try {
+      await loadData();
+    } catch (error) {
+      fail(error, "refreshError");
+    }
+  } catch (error) {
+    fail(error, "repairError");
+  } finally {
+    state.activity = null;
+    render();
+    if (state.route === "recovery") focusPage();
+  }
+}
+
+scheme.addEventListener("change", setTheme);
+document.addEventListener("keydown", event => {
+  if (event.ctrlKey && event.key.toLowerCase() === "k" && !repairDialog.open && !searchDialog.open) {
+    event.preventDefault();
+    openSearch();
+  }
+});
+
+render();
+try {
+  await loadData();
+} catch (error) {
+  fail(error, "bootError");
+} finally {
+  state.activity = null;
+  render();
+}

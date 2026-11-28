@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>SystemWorks</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content" id="skip-link">Aller au contenu</a>
+  <div class="shell" id="shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <header class="toolbar" id="toolbar"></header>
+    <main class="workspace" id="content" tabindex="-1">
+      <div class="page" id="page"></div>
+    </main>
+  </div>
+  <dialog class="dialog search" id="search-dialog"></dialog>
+  <dialog class="dialog" id="repair-dialog"></dialog>
+  <div class="sr-only" id="status" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" hidden></div>
+  <noscript>SystemWorks requires JavaScript. SystemWorks nécessite JavaScript.</noscript>
+</body>
+</html>
