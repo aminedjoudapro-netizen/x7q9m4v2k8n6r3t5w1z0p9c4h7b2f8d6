@@ -9,7 +9,8 @@
     "repairs.dns",
     "optimization.snapshot",
     "monitoring.session",
-    "gaming.session"
+    "gaming.session",
+    "repairs.services"
   ],
   "Advanced": [
     "diagnostics.basic",
@@ -18,7 +19,9 @@
     "optimization.snapshot",
     "monitoring.session",
     "gaming.session",
-    "monitoring.background"
+    "monitoring.background",
+    "diagnostics.deep",
+    "repairs.services"
   ],
   "Professional": [
     "diagnostics.basic",
@@ -28,7 +31,9 @@
     "monitoring.session",
     "gaming.session",
     "monitoring.background",
-    "diagnostics.advanced"
+    "diagnostics.advanced",
+    "diagnostics.deep",
+    "repairs.services"
   ],
   "Business Standard": [
     "diagnostics.basic",
@@ -38,7 +43,9 @@
     "monitoring.session",
     "gaming.session",
     "monitoring.background",
-    "diagnostics.advanced"
+    "diagnostics.advanced",
+    "diagnostics.deep",
+    "repairs.services"
   ],
   "Business Premium": [
     "diagnostics.basic",
@@ -48,7 +55,9 @@
     "monitoring.session",
     "gaming.session",
     "monitoring.background",
-    "diagnostics.advanced"
+    "diagnostics.advanced",
+    "diagnostics.deep",
+    "repairs.services"
   ],
   "Enterprise": [
     "diagnostics.basic",
@@ -58,6 +67,8 @@
     "monitoring.session",
     "gaming.session",
     "monitoring.background",
-    "diagnostics.advanced"
+    "diagnostics.advanced",
+    "diagnostics.deep",
+    "repairs.services"
   ]
 }

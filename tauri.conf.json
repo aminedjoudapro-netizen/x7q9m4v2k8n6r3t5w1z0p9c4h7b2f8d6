@@ -33,6 +33,7 @@
             "allow-account",
             "allow-performance-sample",
             "allow-dns-repair",
+            "allow-service-repair",
             "allow-optimization-snapshot",
             "allow-monitoring",
             "allow-trial"

@@ -21,10 +21,14 @@ pub enum Edition {
 pub enum Feature {
     #[serde(rename = "diagnostics.basic")]
     DiagnosticsBasic,
+    #[serde(rename = "diagnostics.deep")]
+    DiagnosticsDeep,
     #[serde(rename = "repairs.guided")]
     RepairsGuided,
     #[serde(rename = "repairs.dns")]
     RepairsDns,
+    #[serde(rename = "repairs.services")]
+    RepairsServices,
     #[serde(rename = "optimization.snapshot")]
     OptimizationSnapshot,
     #[serde(rename = "monitoring.session")]

@@ -17,8 +17,8 @@ test("published native edition catalogue", { skip: historical && process.env.SYS
     assert.deepEqual(Object.keys(editions), names);
     const expected = ["diagnostics.basic", "repairs.guided"];
     for (const name of names) {
-      if (name === "Standard") expected.push("repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session");
-      if (name === "Advanced") expected.push("monitoring.background");
+      if (name === "Standard") expected.push("repairs.services", "repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session");
+      if (name === "Advanced") expected.push("monitoring.background", "diagnostics.deep");
       if (name === "Professional") expected.push("diagnostics.advanced");
       assert.deepEqual([...editions[name]].sort(), [...expected].sort(), name);
     }

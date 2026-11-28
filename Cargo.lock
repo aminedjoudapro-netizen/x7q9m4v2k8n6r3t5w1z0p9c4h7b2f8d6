@@ -3133,11 +3133,16 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "systemworks-correlation",
  "tauri",
  "tauri-build",
  "time",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "systemworks-correlation"
+version = "0.1.0"
 
 [[package]]
 name = "tao"

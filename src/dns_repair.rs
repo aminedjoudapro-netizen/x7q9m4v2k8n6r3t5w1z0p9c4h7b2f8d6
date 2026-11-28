@@ -94,7 +94,7 @@ fn repair_with(
     }
 }
 
-fn system_directory() -> Result<PathBuf, String> {
+pub(crate) fn system_directory() -> Result<PathBuf, String> {
     let mut buffer = [0u16; 512];
     // SAFETY: the buffer is writable for the number of UTF-16 elements passed.
     let length = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
@@ -109,7 +109,7 @@ fn system_directory() -> Result<PathBuf, String> {
     }
 }
 
-fn child_command(directory: &Path, program: &str) -> Command {
+pub(crate) fn child_command(directory: &Path, program: &str) -> Command {
     let mut command = Command::new(directory.join(program));
     command
         .current_dir(directory)

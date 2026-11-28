@@ -48,8 +48,11 @@ async fn background<T: Send + 'static>(
 }
 
 #[tauri::command]
-async fn scan(app: tauri::AppHandle) -> Result<Value, String> {
+async fn scan(app: tauri::AppHandle, level: Option<String>, groups: Option<Vec<String>>) -> Result<Value, String> {
     let dir = data(&app)?;
+    let level = level.unwrap_or_else(|| "standard".into());
+    if matches!(level.as_str(), "full" | "custom") { systemworks::entitlements::require(&device_store(&app)?, "diagnostics.advanced")?; }
+    if level == "deep" { systemworks::entitlements::require(&device_store(&app)?, "diagnostics.deep")?; }
     if SCANNING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
@@ -58,7 +61,7 @@ async fn scan(app: tauri::AppHandle) -> Result<Value, String> {
     }
     background(move || {
         let _guard = ScanGuard;
-        let report = systemworks::collect()?;
+        let report = systemworks::collect_with(&level, &groups.unwrap_or_default())?;
         with_store(&dir, |store| store.append(report.clone()))?;
         Ok(report)
     })
@@ -116,6 +119,17 @@ async fn performance_sample(app:tauri::AppHandle, scope:Option<String>)->Result<
         let result=systemworks::performance_sample::sample();
         systemworks::entitlements::require(&dir,feature)?;
         Ok(result)
+    }).await
+}
+
+#[tauri::command]
+async fn service_repair(app:tauri::AppHandle,service:String,exit:u32,confirmed:bool)->Result<Value,String>{
+    static SERVICE_GATE: Mutex<()> = Mutex::new(());
+    let dir=device_store(&app)?;
+    background(move || {
+        let _guard=SERVICE_GATE.try_lock().map_err(|_|"repair_busy")?;
+        systemworks::entitlements::require(&dir,"repairs.services")?;
+        systemworks::service_repair::execute(&service,exit,confirmed)
     }).await
 }
 
@@ -222,6 +236,7 @@ fn main() {
             performance_sample,
             optimization_snapshot,
             dns_repair,
+            service_repair,
             account,
             monitoring,
             trial,

@@ -294,10 +294,35 @@ function heading(title, subtitle, action) {
     el("div", {}, el("h1", { tabindex: -1 }, title), el("p", {}, subtitle)), action);
 }
 
+let scanLevel = "standard";
+const scanGroups = new Set(["services", "network"]);
 function scanButton(t, kind = "primary") {
   const scanning = state.activity === "scan";
-  return button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
-    { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null });
+  const fr = preferences.language === "fr";
+  const deep = activeFeatures.includes("diagnostics.deep");
+  const full = activeFeatures.includes("diagnostics.advanced");
+  if (!full && ["full","custom"].includes(scanLevel)) scanLevel = "standard";
+  if (!deep && scanLevel === "deep") scanLevel = "standard";
+  const picker = el("select", {"aria-label": fr ? "Niveau d’analyse" : "Scan level", disabled: state.activity !== null},
+    el("option", {value:"quick"}, fr ? "Rapide" : "Quick"),
+    el("option", {value:"standard"}, "Standard"),
+    deep ? el("option", {value:"deep"}, fr ? "Approfondie" : "Deep") : null,
+    full ? el("option", {value:"full"}, fr ? "Complète" : "Full") : null,
+    full ? el("option", {value:"custom"}, fr ? "Personnalisée" : "Custom") : null);
+  picker.value = scanLevel;
+  const groups = el("fieldset", {hidden: scanLevel !== "custom"}, el("legend", {}, fr ? "Contrôles supplémentaires" : "Additional checks"));
+  for (const [key,label] of Object.entries({services:"Services",network:fr?"Réseau":"Network",events:fr?"Événements":"Events",devices:fr?"Périphériques":"Devices"})) {
+    const box = el("input", {type:"checkbox",checked:scanGroups.has(key)});
+    box.addEventListener("change", () => {
+      if (box.checked) scanGroups.add(key);
+      else if (scanGroups.size > 1) scanGroups.delete(key);
+      else box.checked = true;
+    });
+    groups.append(el("label", {},box,label));
+  }
+  picker.addEventListener("change", () => { scanLevel = picker.value; groups.hidden = scanLevel !== "custom"; });
+  return el("div", {className:"scan-actions"}, picker, groups, button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
+    { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null }));
 }
 
 function healthPanel(t, labels, report, rows) {
@@ -389,6 +414,7 @@ function repairAction(report) {
   if (state.recovery?.can_repair) {
     return button(fr ? "Réparer l’historique" : "Repair history", "recovery", () => show("recovery"));
   }
+  if (report?.diagnostics?.service_plan?.items?.length) return button(fr ? "Réparer les services" : "Repair services", "shield", () => show("repairs"));
   if (!report?.diagnostics?.procedures?.some(row => row?.mode === "manual")) return null;
   return button(fr ? "Voir les réparations guidées" : "View guided repairs", "shield", () => show("repairs"));
 }
@@ -417,11 +443,25 @@ function overview(t) {
   ];
 }
 
+function stabilityPanel(report) {
+  const evidence = report?.diagnostics?.stability;
+  if (!evidence) return null;
+  const fr = preferences.language === "fr";
+  const pairs = evidence.associations ?? [];
+  return el("section", {className:"card panel"}, sectionHead(fr ? "Arrêts et écrans bleus" : "Restarts and bug checks"),
+    el("p", {}, !evidence.available ? (fr ? "Journal indisponible." : "Event log unavailable.") :
+      (fr ? "Événements examinés sur sept jours" : "Events examined over seven days") + " · " + evidence.records),
+    evidence.available && !pairs.length ? el("p", {}, fr ? "Aucune association temporelle observée." : "No temporal association observed.") : null,
+    ...pairs.map(pair => el("p", {}, (fr ? "Proximité temporelle, confiance faible" : "Temporal proximity, low confidence") +
+      " · #" + pair.restart_record + " / #" + pair.bugcheck_record + " · " + pair.separation_ms + " ms")));
+}
+
 function diagnostics(t) {
   const report = state.reports[0];
   return [
     heading(t.diagnostics, t.diagnosticsSubtitle, el("div", { className: "scan-actions" }, repairAction(report), scanButton(t))),
     report ? reportSummary(t, report) : null,
+    stabilityPanel(report),
     report ? diagnosticDetails(report, t, preferences.language)
       : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))
   ];
@@ -662,7 +702,7 @@ async function runScan() {
   status.textContent = copy().scanStartStatus;
   render();
   try {
-    const report = await invoke("scan");
+    const report = await invoke("scan", { level: scanLevel, groups: scanLevel === "custom" ? [...scanGroups] : [] });
     if (!isReport(report)) throw new Error(copy().renderError);
     state.reports = [report, ...state.reports.filter(item => item.timestamp !== report.timestamp)];
     notify("scanSuccess");

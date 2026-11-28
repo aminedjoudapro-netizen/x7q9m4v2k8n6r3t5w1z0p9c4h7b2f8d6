@@ -1,3 +1,4 @@
+import {serviceRepairPanel} from "./service-repair.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
 import { icon, svg } from "./icons.js";
 
@@ -281,7 +282,7 @@ function repairs(context) {
     if (unlocked && !run.disabled) confirmation.showModal();
   }
 
-  return el("div", { className: "center-stack" }, guided,
+  return el("div", { className: "center-stack" }, serviceRepairPanel(context), guided,
     panel(t.dnsTitle,
       el("p", { className: "center-muted" }, t.dnsDescription),
       el("p", { className: "center-muted" }, t.rollback),

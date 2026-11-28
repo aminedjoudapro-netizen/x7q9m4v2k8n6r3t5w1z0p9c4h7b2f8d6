@@ -4,6 +4,7 @@ fn main() {
         "optimization_snapshot",
         "performance_sample",
         "dns_repair",
+        "service_repair",
         "scan",
         "history",
         "recovery_status",

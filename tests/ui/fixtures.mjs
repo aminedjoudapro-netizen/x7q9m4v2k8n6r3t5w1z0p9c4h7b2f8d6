@@ -11,7 +11,7 @@ const resources = new Map([
   ["/subscriptions.css", ["subscriptions.css", "text/css"]],
   ["/account.css", ["account.css", "text/css"]],
   ["/logo.svg", ["logo.svg", "image/svg+xml"]],
-  ...["monitoring", "centers", "subscriptions", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
+  ...["service-repair", "monitoring", "centers", "subscriptions", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
     .map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]])
 ]);
 
