@@ -97,7 +97,7 @@ Section "Uninstall"
   Delete "$INSTDIR\SBOM.cdx.json"
   IfErrors failed
   ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SystemWorksBackground"
-  StrCmp $1 '$"$INSTDIR\SystemWorks.exe$" --monitor-at-login' 0 +4
+  StrCmp $1 '"$INSTDIR\SystemWorks.exe" --monitor-at-login' 0 +4
   ClearErrors
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SystemWorksBackground"
   IfErrors failed
