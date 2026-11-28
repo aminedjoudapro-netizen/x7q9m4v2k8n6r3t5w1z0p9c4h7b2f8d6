@@ -29,7 +29,8 @@ async function start(page, openSystemWorks, access, responses = {}) {
     const instrument = (original, owner) => async (command, args) => {
       if (!Object.hasOwn(responses, command)) return original.call(owner, command, args);
       window.testIpcCalls.push({ command, args });
-      const { result, delay, error } = responses[command];
+      const { result, delay, error, manual } = responses[command];
+      if (manual) await new Promise(resolve => { window.releaseTestSample = resolve; });
       if (delay) await new Promise(resolve => setTimeout(resolve, delay));
       if (error) throw error;
       return structuredClone(result);
@@ -106,22 +107,23 @@ test("optimization shows measured memory, source limitations, and runtime denial
 });
 
 test("stopping and navigating away discard in-flight samples", async ({ page, openSystemWorks }) => {
-  await start(page, openSystemWorks, features, { performance_sample: { delay: 800, result: sample } });
+  await start(page, openSystemWorks, features, { performance_sample: { manual: true, result: sample } });
   await go(page, "Monitoring");
   await page.getByRole("button", { name: "Start session" }).click();
   await page.getByRole("button", { name: "Stop session" }).click();
   await expect(page.getByText("Session stopped.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start session" })).toBeFocused();
-  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.releaseTestSample());
   await expect(page.getByText("No readings for this session yet.")).toBeVisible();
 
   await page.getByRole("button", { name: "Start session" }).click();
   await go(page, "Gaming analysis");
-  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.releaseTestSample());
   await expect(page.getByText("No readings for this session yet.")).toBeVisible();
   await expect(page.getByText("Frames per second", { exact: true })).toBeVisible();
   expect(await calls(page, "performance_sample")).toHaveLength(2);
   await page.getByRole("button", { name: "Start session" }).click();
+  await page.evaluate(() => window.releaseTestSample());
   await expect(page.getByText("Latest reading", { exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "40%" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "24%" })).toBeVisible();

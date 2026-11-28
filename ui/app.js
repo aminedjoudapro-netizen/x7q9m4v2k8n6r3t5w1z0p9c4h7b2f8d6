@@ -72,7 +72,11 @@ let accountName = "";
 const accountUI = createAccountUI({
   async invoke(command, args) {
     const account = await invoke(command, args);
-    activeFeatures = Array.isArray(account?.features) ? account.features : [];
+    const nextFeatures = Array.isArray(account?.features) ? account.features : [];
+    const accessChanged = nextFeatures.length !== activeFeatures.length ||
+      nextFeatures.some(feature => !activeFeatures.includes(feature));
+    activeFeatures = nextFeatures;
+    if (accessChanged && Object.hasOwn(centerLabels[preferences.language], state.route)) render();
     accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
     const welcome = document.getElementById("dashboard-welcome");
     if (welcome) welcome.textContent = welcomeText();
@@ -321,7 +325,7 @@ function dashboardCards(report, t) {
     el("p", { className: "metric-detail" }, hardware?.gpu_name || t.gpuDetail)));
   const components = Array.from(cards.children);
   cards.replaceChildren(components[0], components[3], components[1], components[2]);
-  const detailLabel = preferences.language === "fr" ? "Détails" : "Details";
+  const detailLabel = preferences.language === "fr" ? "DÃ©tails" : "Details";
   for (const card of cards.children) {
     const label = card.querySelector("h3").textContent;
     const component = [...card.classList].find(name => ["cpu", "gpu", "memory", "disk"].includes(name));
@@ -330,7 +334,7 @@ function dashboardCards(report, t) {
       const target = page.querySelector(component === "gpu" ? ".component-row" : ".metric." + component);
       target?.setAttribute("tabindex", "-1");
       target?.focus();
-    }, { kind: "link", "aria-label": label + " · " + detailLabel }));
+    }, { kind: "link", "aria-label": label + " Â· " + detailLabel }));
   }
   return cards;
 }
