@@ -15,6 +15,7 @@ Le programme d’installation contient le stub de NSIS. Voir aussi NSIS-COPYING 
 | alloc-stdlib | 0.3.0 | BSD-3-Clause | [Source](https://github.com/dropbox/rust-alloc-no-stdlib) |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 | [Source](https://github.com/dtolnay/anyhow) |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT | [Source](https://github.com/cuviper/autocfg) |
+| base64 | 0.22.1 | MIT OR Apache-2.0 | [Source](https://github.com/marshallpierce/rust-base64) |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | [Source](https://github.com/marshallpierce/rust-base64) |
 | bit-set | 0.8.0 | Apache-2.0 OR MIT | [Source](https://github.com/contain-rs/bit-set) |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT | [Source](https://github.com/contain-rs/bit-vec) |
@@ -69,6 +70,7 @@ Le programme d’installation contient le stub de NSIS. Voir aussi NSIS-COPYING 
 | foldhash | 0.2.0 | Zlib | [Source](https://github.com/orlp/foldhash) |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | [Source](https://github.com/servo/rust-url) |
 | generic-array | 0.14.7 | MIT | [Source](https://github.com/fizyk20/generic-array.git) |
+| getrandom | 0.2.17 | MIT OR Apache-2.0 | [Source](https://github.com/rust-random/getrandom) |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | [Source](https://github.com/rust-random/getrandom) |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | [Source](https://github.com/rust-random/getrandom) |
 | glob | 0.3.4 | MIT OR Apache-2.0 | [Source](https://github.com/rust-lang/glob) |
@@ -139,6 +141,7 @@ Le programme d’installation contient le stub de NSIS. Voir aussi NSIS-COPYING 
 | regex | 1.13.1 | MIT OR Apache-2.0 | [Source](https://github.com/rust-lang/regex) |
 | regex-automata | 0.4.18 | MIT OR Apache-2.0 | [Source](https://github.com/rust-lang/regex) |
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 | [Source](https://github.com/rust-lang/regex) |
+| ring | 0.17.14 | Apache-2.0 AND ISC | [Source](https://github.com/briansmith/ring) |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | [Source](https://github.com/rust-lang/rustc-hash) |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | [Source](https://github.com/djc/rustc-version-rs) |
 | same-file | 1.0.6 | Unlicense/MIT | [Source](https://github.com/BurntSushi/same-file) |
@@ -206,6 +209,7 @@ Le programme d’installation contient le stub de NSIS. Voir aussi NSIS-COPYING 
 | typenum | 1.20.1 | MIT OR Apache-2.0 | [Source](https://github.com/paholg/typenum) |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | [Source](https://github.com/dtolnay/unicode-ident) |
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | [Source](https://github.com/unicode-rs/unicode-segmentation) |
+| untrusted | 0.9.0 | ISC | [Source](https://github.com/briansmith/untrusted) |
 | url | 2.5.9 | MIT OR Apache-2.0 | [Source](https://github.com/servo/rust-url) |
 | urlpattern | 0.6.0 | MIT | [Source](https://github.com/denoland/rust-urlpattern) |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | [Source](https://github.com/hsivonen/utf8_iter) |

@@ -21,6 +21,7 @@ def main():
                "Les textes et attributions présents dans les archives originales sont fournis dans THIRD_PARTY_LICENSES.zip.",
                "Le dossier sources/ de cette archive contient les cinq distributions sources MPL exactes, non modifiées.",
                "La nomenclature logicielle et les empreintes SHA-256 figurent dans docs/SBOM.cdx.json.",
+               "Les ic�nes Lucide 1.81.0 conservent les avis ISC et MIT dans le dossier lucide/ de l�archive.",
                "Le moteur WebView2 préinstallé et les polices système restent fournis par Windows.",
                "Le programme d’installation contient le stub de NSIS. Voir aussi NSIS-COPYING dans l’archive.",
                "", "| Composant | Version | Déclaration de licence | Projet |", "|---|---|---|---|"]
@@ -51,6 +52,7 @@ def main():
             if extra.is_file():
                 output.write(extra, str(extra.relative_to(ROOT/"packaging/notices")))
         output.write(ROOT / "packaging" / "NSIS-COPYING","NSIS-COPYING")
+        output.write(ROOT / "ui" / "LUCIDE-LICENSE.txt","lucide/LUCIDE-LICENSE.txt")
     (ROOT/"THIRD_PARTY_NOTICES.md").write_text("\n".join(notices)+"\n",encoding="utf8")
     bom = {"bomFormat":"CycloneDX","specVersion":"1.5","version":1,
            "metadata":{"component":{"type":"application","name":"SystemWorks","version":"0.1.0"}},"components":components}

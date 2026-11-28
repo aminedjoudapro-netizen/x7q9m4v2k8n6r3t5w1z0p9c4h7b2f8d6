@@ -1,5 +1,6 @@
 fn main() {
     let manifest = tauri_build::AppManifest::new().commands(&[
+        "account",
         "scan",
         "history",
         "recovery_status",

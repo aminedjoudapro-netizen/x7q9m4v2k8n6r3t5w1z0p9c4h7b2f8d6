@@ -19,6 +19,9 @@ try {
         if (!$sdk) { throw 'Windows SDK x64 rc.exe is required.' }
         $env:Path = "$($sdk.DirectoryName);$env:Path"
     }
+    if (!$env:SYSTEMWORKS_LICENSE_PUBLIC_KEY_B64) {
+        $env:SYSTEMWORKS_LICENSE_PUBLIC_KEY_B64 = (Get-Content (Join-Path $project "packaging/staging-public-key.txt") -Raw).Trim()
+    }
     cargo test --release --locked
     if ($LASTEXITCODE) { throw 'Tests failed. Desktop delivery stopped.' }
     cargo build --release --locked

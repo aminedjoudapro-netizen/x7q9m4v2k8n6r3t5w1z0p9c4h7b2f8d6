@@ -33,3 +33,7 @@ Le dépôt contient un client Windows local en Rust, une interface WebView2 et d
 Cargo.lock fixe les versions et empreintes transitives. Les dépendances directes sont épinglées dans Cargo.toml. tools/notices.py recalcule les empreintes des archives du graphe Windows, produit la nomenclature CycloneDX et conserve les textes tiers. Le registre utilisé est crates.io. Aucune dépendance de branche Git flottante.
 
 Pour les composants livrés, consulter [les notices](../THIRD_PARTY_NOTICES.md), [les obligations par licence](../LICENSES.md), [la nomenclature Windows](SBOM.cdx.json), les résultats d’audit dans validation/ et les mesures des collecteurs dans PERFORMANCE.md. L’installateur contient les mêmes notices et sources MPL que le dépôt.
+
+## Lot Compte
+
+ring 0.17.14 (Apache-2.0 AND ISC) fournit Ed25519, PBKDF2-HMAC-SHA256 et le générateur aléatoire. png 0.18.1 valide et décode les avatars bornés, base64 0.22.1 représente les petites charges binaires. Le profil sérialisé utilise serde 1.0.229 et la protection locale DPAPI de Windows. Les versions et archives figurent au verrou et dans la SBOM. Le validateur de licences est intégré au client ; l’outil d’émission est exclu du paquet. Les dix fonctions du menu réutilisent une sélection d’icônes Lucide 1.81.0 à la révision 9fcde889d8ed0c6f739cff76e086c27e072e83ec. Le texte des licences ISC et MIT est inclus dans les ressources et dans les notices. [Licence Lucide](https://lucide.dev/license)

@@ -29,7 +29,8 @@
             "allow-scan",
             "allow-history",
             "allow-recovery-status",
-            "allow-repair-history"
+            "allow-repair-history",
+            "allow-account"
           ]
         }
       ]

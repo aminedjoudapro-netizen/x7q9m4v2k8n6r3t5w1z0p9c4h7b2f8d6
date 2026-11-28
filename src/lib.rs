@@ -1,3 +1,5 @@
+pub mod account;
+pub mod licensing;
 pub mod hardware;
 pub mod recovery;
 pub mod windows;
