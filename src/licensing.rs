@@ -32,7 +32,8 @@ const INVALID: &str = "license-invalid";
 const NAME_INVALID: &str = "license-name-invalid";
 const EXPIRED: &str = "license-expired";
 const OTHER_DEVICE: &str = "license-device-mismatch";
-const EDITIONS: [&str; 6] = [
+const EDITIONS: [&str; 7] = [
+    "Plus",
     "Standard",
     "Advanced",
     "Professional",

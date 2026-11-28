@@ -21,6 +21,7 @@ pub fn collect() -> Result<Value, String> {
     if let Some(finding) = storage_diagnostic::assess(&hardware) {
         diagnostics["findings"].as_array_mut().ok_or("Invalid findings structure")?.push(finding);
     }
+    diagnostics["procedures"] = repair_evidence::catalog(&diagnostics);
     let timestamp = OffsetDateTime::now_utc()
         .format(&Rfc3339)
         .map_err(|e| e.to_string())?;
@@ -32,3 +33,8 @@ pub fn scan_and_save(dir: &Path) -> Result<Value, String> {
     recovery::Store::open(dir)?.append(report.clone())?;
     Ok(report)
 }
+pub mod entitlements;
+
+pub mod repair_evidence;
+pub mod dns_repair;
+pub mod performance_sample;

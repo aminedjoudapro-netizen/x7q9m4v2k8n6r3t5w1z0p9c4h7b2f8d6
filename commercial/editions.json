@@ -1,0 +1,12 @@
+{
+  "Free": [],
+  "Plus": [
+    "performance_sample",
+    "dns_repair"
+  ],
+  "Professional": [
+    "performance_sample",
+    "dns_repair",
+    "advanced_correlation"
+  ]
+}

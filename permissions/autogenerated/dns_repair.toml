@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-dns-repair"
+description = "Enables the dns_repair command without any pre-configured scope."
+commands.allow = ["dns_repair"]
+
+[[permission]]
+identifier = "deny-dns-repair"
+description = "Denies the dns_repair command without any pre-configured scope."
+commands.deny = ["dns_repair"]
