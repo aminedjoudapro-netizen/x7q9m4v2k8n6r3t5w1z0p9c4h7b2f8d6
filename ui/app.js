@@ -135,6 +135,16 @@ function showReport(report) {
   show("report", report);
 }
 
+function returnToHistory(report) {
+  const originalIndex = state.reports.indexOf(report);
+  const index = originalIndex >= 0 ? originalIndex
+    : state.reports.findIndex(entry => entry.timestamp === report.timestamp);
+  show("history", null, false);
+  const row = document.getElementById(`report-row-${index}`);
+  if (row) row.focus();
+  else focusPage();
+}
+
 function toggleSidebar() {
   changePreference("collapsed", !preferences.collapsed, "sidebar-toggle");
 }
@@ -306,7 +316,7 @@ function reportPage(t) {
   const report = state.report;
   if (!report) return history(t);
   return [
-    heading(t.reportTitle, t.reportSubtitle, button(t.back, "back", () => show("history"))),
+    heading(t.reportTitle, t.reportSubtitle, button(t.back, "back", () => returnToHistory(report))),
     reportSummary(t, report),
     metricCards(report, t, preferences.language),
     diagnosticDetails(report, t, preferences.language)

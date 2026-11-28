@@ -33,9 +33,20 @@ export function checks(report) {
     .filter(check => check && typeof check.name === "string");
 }
 
-export function reportText(entry, key, language) {
+function translatedText(entry, key, language) {
   const localized = language === "fr" ? entry.fr?.[key] : undefined;
-  return typeof localized === "string" && localized ? localized : entry[key];
+  return typeof localized === "string" && localized ? localized : undefined;
+}
+
+export function reportText(entry, key, language) {
+  return translatedText(entry, key, language) ?? entry[key];
+}
+
+function reportField(tag, entry, key, language, { fallback, ...attributes } = {}) {
+  const translated = translatedText(entry, key, language);
+  const original = entry[key];
+  const lang = language === "fr" && !translated && typeof original === "string" && original ? "en" : null;
+  return el(tag, { ...attributes, lang }, translated ?? (original || fallback));
 }
 
 export function reportState(report) {
@@ -148,23 +159,24 @@ export function diagnosticDetails(report, t, language) {
       const severity = t[entry.severity] ?? t.unknown;
       const impact = reportText(entry, "impact", language);
       return el("details", { className: "detail-row", id: `finding-${entry.index}` },
-        el("summary", {}, el("span", { className: "detail-label" }, reportText(entry, "title", language)),
+        el("summary", {}, reportField("span", entry, "title", language, { className: "detail-label" }),
           badge(severity, tones[entry.severity] ?? "neutral"), icon("chevron", 16)),
         el("dl", { className: "evidence" },
-          el("dt", {}, t.evidence), el("dd", {}, reportText(entry, "evidence", language) || t.unknown),
+          el("dt", {}, t.evidence), reportField("dd", entry, "evidence", language, { fallback: t.unknown }),
           el("dt", {}, t.confidence), el("dd", {}, t[entry.confidence] ?? t.unknown),
-          impact ? [el("dt", {}, t.impact), el("dd", {}, impact)] : null,
+          impact ? [el("dt", {}, t.impact), reportField("dd", entry, "impact", language)] : null,
           entry.cause === "undetermined" ? [el("dt", {}, t.cause), el("dd", {}, t.undetermined)] : null,
-          el("dt", {}, t.recommendation), el("dd", {}, reportText(entry, "recommendation", language) || t.noRecommendation)
+          el("dt", {}, t.recommendation),
+          reportField("dd", entry, "recommendation", language, { fallback: t.noRecommendation })
         )
       );
     })) : emptyLine("info", t.noFindings));
   const checkPanel = el("section", { className: "card panel" }, sectionHead(t.checksSection, null),
     checkRows.length ? el("div", { className: "detail-list" }, checkRows.map((entry, index) =>
       el("details", { className: "detail-row", id: `check-${index}` },
-        el("summary", {}, el("span", { className: "detail-label" }, reportText(entry, "name", language)),
+        el("summary", {}, reportField("span", entry, "name", language, { className: "detail-label" }),
           badge(t[entry.status] ?? t.unknown, tones[entry.status] ?? "neutral"), icon("chevron", 16)),
-        el("p", { className: "evidence" }, reportText(entry, "detail", language) || t.unknown)
+        reportField("p", entry, "detail", language, { className: "evidence", fallback: t.unknown })
       ))) : emptyLine("list", t.noChecks));
   return el("div", { className: "section-stack" }, findingPanel, checkPanel,
     el("p", { className: "technical-note" }, icon("info", 16), t.technicalLanguage));
@@ -173,8 +185,8 @@ export function diagnosticDetails(report, t, language) {
 export function reportRows(reports, t, language, onOpen, compact = false) {
   if (!reports.length) return emptyLine("history", t.recentEmpty);
   return el("ul", { className: `report-list ${compact ? "compact" : ""}` },
-    reports.map(report => el("li", {},
-      el("button", { type: "button", className: "report-row", onClick: () => onOpen(report) },
+    reports.map((report, index) => el("li", {},
+      el("button", { type: "button", className: "report-row", id: `report-row-${index}`, onClick: () => onOpen(report) },
         el("span", { className: "tile-icon" }, icon("history", compact ? 16 : 20)),
         el("span", { className: "report-row-text" },
           el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, language)),
