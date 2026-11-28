@@ -1,0 +1,41 @@
+{
+  "currency": "EUR",
+  "status": "provisional",
+  "plans": [
+    {
+      "name": "Free",
+      "monthlyCents": 0,
+      "annualCents": 0
+    },
+    {
+      "name": "Standard",
+      "monthlyCents": 399,
+      "annualCents": 2999
+    },
+    {
+      "name": "Advanced",
+      "monthlyCents": 699,
+      "annualCents": 4999
+    },
+    {
+      "name": "Professional",
+      "monthlyCents": 1499,
+      "annualCents": 9999
+    },
+    {
+      "name": "Business Standard",
+      "monthlyCents": 4999,
+      "annualCents": 49900
+    },
+    {
+      "name": "Business Premium",
+      "monthlyCents": 14999,
+      "annualCents": 149900
+    },
+    {
+      "name": "Enterprise",
+      "monthlyCents": null,
+      "annualCents": null
+    }
+  ]
+}

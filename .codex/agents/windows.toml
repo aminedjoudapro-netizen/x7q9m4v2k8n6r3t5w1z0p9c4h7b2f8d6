@@ -1,0 +1,5 @@
+name = "windows"
+description = "Diagnostic Windows, preuves et catalogue de réparation"
+model = "gpt-6.2-astra"
+model_reasoning_effort = "ultra"
+developer_instructions = "Travailler dans le worktree attribué, respecter AGENTS.md, utiliser uniquement des données mesurées et documenter les limites. Ne jamais déléguer."

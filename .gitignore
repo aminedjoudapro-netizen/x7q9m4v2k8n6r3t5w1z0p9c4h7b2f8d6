@@ -1,0 +1,10 @@
+/target/
+/gen/
+/dist/
+*.pfx
+*.pem
+*.key
+*.swlicense
+/work/
+/.artifacts/
+/.build-*.log

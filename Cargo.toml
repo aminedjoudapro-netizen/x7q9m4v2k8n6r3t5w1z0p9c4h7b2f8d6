@@ -1,0 +1,25 @@
+[package]
+name = "systemworks"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "LicenseRef-SystemWorks-Proprietary"
+default-run = "SystemWorks"
+
+[[bin]]
+name = "SystemWorks"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "=2.7.4"
+
+[dependencies]
+tauri = { version = "=2.12.5", features = ["custom-protocol"] }
+serde_json = "=1.0.154"
+time = {version = "=0.3.55", features = ["formatting"]}
+sha2 = "=0.10.9"
+windows-sys = {version = "=0.61.2", features = ["Win32_Foundation","Win32_System_EventLog","Win32_System_Services","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_Devices_DeviceAndDriverInstallation","Win32_Security","Win32_System_SystemInformation","Win32_System_Threading","Win32_System_Registry","Win32_Storage_FileSystem","Win32_Graphics_Gdi","Win32_System_Power","Win32_System_Performance"]}
+
+[profile.release]
+strip = true
+

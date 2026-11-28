@@ -1,0 +1,5 @@
+Declared license: MIT
+Author in the original manifest: Ed Barnard
+Upstream release revision: a2d3e61cb9956965e89b7541f21ab965cdb6d9fa
+Source: https://github.com/ebarnard/rust-plist/tree/a2d3e61cb9956965e89b7541f21ab965cdb6d9fa
+Upstream did not include a standalone MIT text in the package. The accompanying text is the SPDX license template.

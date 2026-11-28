@@ -1,0 +1,9 @@
+# Architecture 0.1
+
+SystemWorks.exe héberge une fenêtre Tauri 2 utilisant le WebView2 installé sur le poste. HTML, CSS et modules JavaScript sont embarqués dans l’exécutable. La couche visuelle ne possède aucun accès direct au shell ou au système de fichiers. Le contrat IPC se limite à quatre commandes. Les collecteurs dans la bibliothèque Rust sont aussi utilisés par sw-report.exe. Cette CLI émet un rapport sur la sortie standard sans écrire dans l’historique du bureau.
+
+Le traitement d’analyse quitte le fil d’interface et exécute en parallèle les diagnostics Windows et les mesures matérielles. Un seul scan GUI est admis à la fois. Les durées et erreurs de sondes sont interprétées individuellement. Certaines lectures système peuvent durer pendant une charge importante. La version actuelle ne peut pas interrompre un appel Windows déjà engagé.
+
+Le magasin par utilisateur conserve les vingt derniers rapports et une génération de sauvegarde par remplacement atomique. Un verrou de fichier sérialise les modifications entre processus. L’empreinte SHA-256 détecte une altération accidentelle. Un utilisateur ayant accès aux fichiers peut recalculer une empreinte. Les limites de 4 Mio par génération et l’absence de requêtes complexes ont motivé le choix d’un fichier JSON versionné pour ce premier lot. Revoir SQLite pour la surveillance continue et les migrations de schéma.
+
+Les composants privilégiés, le contrôle d’accès commercial et la console multiposte appartiennent aux phases suivantes. Le contrat d’un futur assistant privilégié devra vérifier l’identité du client, l’opération autorisée, ses préconditions et son consentement avant toute action. L’interface principale conserve son contexte utilisateur. Les documents d’assistance et pilotes externes ne sont jamais exécutés par le moteur.

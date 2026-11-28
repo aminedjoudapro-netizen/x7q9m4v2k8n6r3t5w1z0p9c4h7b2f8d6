@@ -1,0 +1,5 @@
+name = "hardware"
+description = "Collecte matériel et fiabilité"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "xhigh"
+developer_instructions = "Travailler dans le worktree attribué, respecter AGENTS.md, utiliser uniquement des données mesurées et documenter les limites. Ne jamais déléguer."
