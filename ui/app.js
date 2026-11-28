@@ -1,6 +1,6 @@
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
 import { createAccountUI } from "./account.js";
-import { icon, scopeArtwork } from "./icons.js";
+import { gauge, icon } from "./icons.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
@@ -17,10 +17,29 @@ const status = document.querySelector("#status");
 const toast = document.querySelector("#toast");
 const scheme = window.matchMedia("(prefers-color-scheme: dark)");
 const preferenceKey = "systemworks-ui-v1";
-const nav = [
-  ["overview", "overview"], ["diagnostics", "diagnostic"], ["hardware", "hardware"],
-  ["history", "history"], ["recovery", "recovery"], ["settings", "settings"]
+const routes = [
+  { key: "overview", symbol: "overview", group: "systemNav", view: overview },
+  { key: "diagnostics", symbol: "diagnostic", group: "systemNav", view: diagnostics },
+  { key: "hardware", symbol: "hardware", group: "systemNav", view: hardware },
+  { key: "history", symbol: "history", group: "toolsNav", view: history },
+  { key: "recovery", symbol: "recovery", group: "toolsNav", view: recovery },
+  { key: "settings", symbol: "settings", group: "footer", view: settings }
 ];
+const views = new Map(routes.map(({ key, view }) => [key, view]));
+views.set("report", reportPage);
+
+const dashboardMessages = {
+  fr: {
+    welcome: "Bienvenue dans SystemWorks", welcomeName: name => `Bienvenue, ${name}`,
+    health: "Santé du système", coverage: "Contrôles aboutis",
+    checkedOf: (checked, total) => `${checked} sur ${total}`
+  },
+  en: {
+    welcome: "Welcome to SystemWorks", welcomeName: name => `Welcome, ${name}`,
+    health: "System health", coverage: "Completed checks",
+    checkedOf: (checked, total) => `${checked} of ${total}`
+  }
+};
 
 function readPreferences() {
   let saved = {};
@@ -38,8 +57,15 @@ function readPreferences() {
 }
 
 const preferences = readPreferences();
+let accountName = "";
 const accountUI = createAccountUI({
-  invoke,
+  async invoke(command, args) {
+    const account = await invoke(command, args);
+    accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
+    const welcome = document.getElementById("dashboard-welcome");
+    if (welcome) welcome.textContent = welcomeText();
+    return account;
+  },
   showSettings: fieldId => {
     show("settings", null, !fieldId);
     if (fieldId) document.getElementById(fieldId)?.focus();
@@ -58,6 +84,11 @@ function invoke(command, args) {
 
 function copy() {
   return languages[preferences.language];
+}
+
+function welcomeText() {
+  const t = dashboardMessages[preferences.language];
+  return accountName ? t.welcomeName(accountName) : t.welcome;
 }
 
 function reportSnippet(entry, key, fallback = "") {
@@ -166,13 +197,14 @@ function toggleSidebar() {
 }
 
 function sidebarUI(t) {
-  const makeNav = ([key, symbol]) => {
+  const makeNav = ({ key, symbol }) => {
     const active = state.route === key || (key === "history" && state.route === "report");
     return el("button", {
       type: "button", className: "nav-button", title: t[key], "aria-label": t[key],
       "aria-current": active ? "page" : null, onClick: () => show(key)
     }, icon(symbol, 19), el("span", { className: "nav-label" }, t[key]));
   };
+  const group = name => routes.filter(route => route.group === name).map(makeNav);
 
   sidebar.replaceChildren(
     el("button", { type: "button", className: "brand", "aria-label": "SystemWorks", onClick: () => show("overview") },
@@ -181,13 +213,13 @@ function sidebarUI(t) {
     ),
     el("nav", { className: "nav-group", "aria-label": t.systemNav },
       el("p", { className: "nav-group-label", "aria-hidden": "true" }, t.systemNav),
-      nav.slice(0, 3).map(makeNav)
+      group("systemNav")
     ),
     el("nav", { className: "nav-group workspace-nav", "aria-label": t.toolsNav },
       el("p", { className: "nav-group-label", "aria-hidden": "true" }, t.toolsNav),
-      nav.slice(3, 5).map(makeNav)
+      group("toolsNav")
     ),
-    el("div", { className: "sidebar-foot" }, makeNav(nav[5]),
+    el("div", { className: "sidebar-foot" }, group("footer"),
       el("div", { className: "local-note", title: t.local },
         icon("shield", 17), el("span", { className: "nav-label" }, t.local)
       ),
@@ -209,7 +241,8 @@ function toolbarUI(t) {
     el("button", { type: "button", className: "search-trigger", title: "Ctrl+K", "aria-label": t.search,
       "aria-keyshortcuts": "Control+k", onClick: openSearch },
       icon("search", 17), el("span", {}, t.search), el("kbd", { "aria-hidden": "true" }, "Ctrl K")
-    )
+    ),
+    button(t.settings, "settings", () => show("settings"), { kind: "toolbar-settings", iconOnly: true })
   );
 }
 
@@ -224,36 +257,59 @@ function scanButton(t, kind = "primary") {
     { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null });
 }
 
-function heroState(stateKey) {
-  return {
-    pending: ["noScanTitle", "noScanDescription"],
-    clear: ["clearTitle", "clearDescription"],
-    review: ["reviewTitle", "reviewDescription"],
-    partial: ["partialTitle", "partialDescription"]
-  }[stateKey];
-}
-
-function heroPanel(t, report) {
+function healthPanel(t, labels, report, rows) {
   const key = reportState(report);
-  const [title, description] = heroState(key);
-  const scanInProgress = state.activity === "scan";
+  const [title, description, symbol] = {
+    pending: ["noScanTitle", "noScanDescription", "pulse"],
+    clear: ["clearTitle", "clearDescription", "shield"],
+    review: ["reviewTitle", "reviewDescription", "warning"],
+    partial: ["partialTitle", "partialDescription", "info"]
+  }[key];
+  const checkRows = checks(report);
+  const alert = rows.find(entry => ["critical", "error", "warning"].includes(entry.severity));
+  const review = checkRows.find(check => check.status === "review");
+  const reason = alert ? reportSnippet(alert, "title") : review && reportSnippet(review, "name");
+  const completed = checkRows.filter(check => check.status === "ok" || check.status === "review").length;
+  const coverage = checkRows.length ? labels.checkedOf(completed, checkRows.length) : t.unknown;
   const date = report ? el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, preferences.language)) : t.noSavedScan;
-  const metadata = el("div", { className: "hero-facts" },
-    el("span", { title: t.lastScan }, icon("clock", 16), el("span", { className: "sr-only" }, t.lastScan), date),
-    report ? el("span", {}, icon("list", 16), checkCount(t, checks(report).length)) : null);
-  return el("section", { className: "hero" },
-    scopeArtwork(),
-    el("div", { className: "hero-content" },
-      reportBadge(key, t),
-      el("h2", {}, scanInProgress ? t.scanRunning : t[title]),
-      el("p", {}, scanInProgress ? t.busyDescription : t[description]),
-      el("div", { className: "hero-actions" }, scanButton(t), metadata)
+  const temperature = report?.hardware.temperature_c;
+  const temperatureText = Number.isFinite(temperature)
+    ? new Intl.NumberFormat(preferences.language, { style: "unit", unit: "celsius", maximumFractionDigits: 1 })
+      .format(temperature)
+    : t.unknown;
+  return el("section", { className: `card health-panel ${key}`, "aria-labelledby": "health-title" },
+    el("div", { className: "health-heading" },
+      el("span", { className: "health-symbol" }, icon(symbol, 23)), el("h3", { id: "health-title" }, labels.health)),
+    el("div", { className: "health-state" }, el("strong", {}, t[title]),
+      el("p", { lang: reason?.lang }, reason?.text || t[description])),
+    el("dl", { className: "health-facts" },
+      el("div", {}, el("dt", {}, t.lastScan), el("dd", {}, date)),
+      el("div", {}, el("dt", {}, labels.coverage), el("dd", {}, coverage)),
+      el("div", {}, el("dt", {}, t.temperature), el("dd", {}, temperatureText))
     )
   );
 }
 
-function incidentsPanel(t, report) {
-  const rows = findings(report);
+function dashboardCards(report, t) {
+  const cards = metricCards(report, t, preferences.language);
+  const hardware = report?.hardware;
+  const usage = hardware?.gpu_percent;
+  const measured = Number.isFinite(usage) && usage >= 0 && usage <= 100;
+  const percent = measured
+    ? new Intl.NumberFormat(preferences.language, { style: "percent", maximumFractionDigits: 1 }).format(usage / 100)
+    : "—";
+  cards.append(el("article", { className: "card metric gpu" },
+    el("div", { className: "metric-heading" },
+      el("span", { className: "tile-icon" }, icon("hardware")), el("h3", {}, t.gpu)),
+    el("div", { className: "metric-body" },
+      el("div", { className: "metric-readout" },
+        el("strong", { className: measured ? "" : "metric-dash" }, percent),
+        el("span", {}, measured ? t.cpuUsed : t.unknown)), gauge(measured ? usage : null)),
+    el("p", { className: "metric-detail" }, hardware?.gpu_name || t.gpuDetail)));
+  return cards;
+}
+
+function incidentsPanel(t, report, rows) {
   const content = rows.length ? el("ul", { className: "incident-list" }, rows.slice(0, 2).map(entry => {
     const title = reportSnippet(entry, "title");
     const recommendation = reportSnippet(entry, "recommendation", t.noRecommendation);
@@ -274,17 +330,21 @@ function incidentsPanel(t, report) {
 
 function overview(t) {
   const latest = state.reports[0];
+  const rows = findings(latest);
+  const labels = dashboardMessages[preferences.language];
   const attention = state.recovery && (state.recovery.can_repair || ["corrupt", "unrecoverable"].includes(state.recovery.state));
+  const welcome = el("span", { id: "dashboard-welcome" }, welcomeText());
+  const header = heading(t.dashboardTitle, welcome, scanButton(t));
+  header.classList.add("dashboard-heading");
   return [
-    heading(t.dashboardTitle, t.dashboardSubtitle),
+    header,
     attention ? el("aside", { className: "notice caution" }, icon("warning"), el("strong", {}, t.repairNeeded),
       button(t.recoveryLink, "arrow", () => show("recovery"), { kind: "link" })) : null,
-    heroPanel(t, latest),
-    el("section", { className: "resource-section" },
+    el("section", { className: "resource-section dashboard-resources" },
       sectionHead(t.resources, button(t.hardwareLink, "arrow", () => show("hardware"), { kind: "link" })),
-      metricCards(latest, t, preferences.language)),
+      el("div", { className: "dashboard-snapshot" }, healthPanel(t, labels, latest, rows), dashboardCards(latest, t))),
     el("div", { className: "dashboard-grid" },
-      incidentsPanel(t, latest),
+      incidentsPanel(t, latest, rows),
       el("section", { className: "card panel dashboard-panel" },
         sectionHead(t.recent, button(t.historyLink, "arrow", () => show("history"), { kind: "link" })),
         reportRows(state.reports.slice(0, 2), t, preferences.language, showReport, true)))
@@ -402,8 +462,7 @@ function render() {
   setTheme();
   sidebarUI(t);
   toolbarUI(t);
-  const renderPage = { overview, diagnostics, hardware, history, report: reportPage, recovery, settings }[state.route];
-  const body = renderPage(t);
+  const body = views.get(state.route)(t);
   page.replaceChildren(...[body[0], errorBanner(t),
     state.activity === "initialize" ? el("p", { className: "notice initial-info", role: "status" }, icon("spin", 17), t.initializing) : null,
     ...body.slice(1)].filter(Boolean));
@@ -419,7 +478,7 @@ function openSearch() {
   const searchInput = el("input", { type: "search", id: "search-query", placeholder: t.searchPlaceholder, "aria-label": t.search, autofocus: true });
   const results = el("div", { className: "search-results" });
   const groups = [
-    [t.searchPages, nav.map(([key, symbol]) => [{ text: t[key] }, symbol, () => show(key)])],
+    [t.searchPages, routes.map(({ key, symbol }) => [{ text: t[key] }, symbol, () => show(key)])],
     [t.searchReport, [
       ...findings(latest).map(entry => [reportSnippet(entry, "title"), "warning",
         () => showDetail(`finding-${entry.index}`)]),
