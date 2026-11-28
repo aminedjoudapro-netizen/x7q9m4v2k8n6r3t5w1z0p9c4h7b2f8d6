@@ -1,15 +1,28 @@
 //! Échantillon local d'activité des processeurs logiques et moteurs GPU.
 
+use crate::hardware::{Memory, Network};
+use serde::Serialize;
 use serde_json::{Value, json};
+
+#[derive(Default, Serialize)]
+struct Sample {
+    cpu_cores: Option<Vec<Value>>,
+    gpu_percent: Option<f64>,
+    sample_window_ms: Option<u64>,
+    #[serde(flatten)]
+    memory: Memory,
+    #[serde(flatten)]
+    network: Network,
+}
 
 /// La fenêtre d'échantillonnage dure au moins une seconde. Appeler hors du fil
 /// graphique. Une source indisponible est représentée par `null`.
 pub fn sample() -> Value {
     #[cfg(windows)]
-    if let Some(data) = windows::collect() {
-        return data;
-    }
-    json!({"cpu_cores": null, "gpu_percent": null, "sample_window_ms": null})
+    let data = windows::collect();
+    #[cfg(not(windows))]
+    let data = Sample::default();
+    json!(data)
 }
 
 #[cfg(windows)]
@@ -17,6 +30,8 @@ pub(crate) use windows::GpuWindow;
 
 #[cfg(windows)]
 mod windows {
+    use super::Sample;
+    use crate::hardware::{NetworkWindow, memory};
     use serde_json::{Value, json};
     use std::{
         collections::BTreeMap,
@@ -214,22 +229,30 @@ mod windows {
         }
     }
 
-    pub(super) fn collect() -> Option<Value> {
-        let query = Query::open()?;
-        let cpu_counter = query.add(r"\Processor Information(*)\% Processor Time");
-        let gpu_counter = query.add(r"\GPU Engine(*)\Utilization Percentage");
-        if (cpu_counter.is_none() && gpu_counter.is_none()) || !query.collect() {
-            return None;
-        }
+    pub(super) fn collect() -> Sample {
+        let query = Query::open();
+        let cpu_counter = query.as_ref().and_then(|query| query.add(r"\Processor Information(*)\% Processor Time"));
+        let gpu_counter = query.as_ref().and_then(|query| query.add(r"\GPU Engine(*)\Utilization Percentage"));
+        let query = query.filter(|query| (cpu_counter.is_some() || gpu_counter.is_some()) && query.collect());
+        let network = NetworkWindow::start();
         let start = Instant::now();
-        sleep(WINDOW);
-        if !query.collect() {
-            return None;
+        let memory = memory();
+        let timed = query.is_some() || network.is_some();
+        if timed {
+            sleep(WINDOW.saturating_sub(start.elapsed()));
         }
-        let window_ms = start.elapsed().as_millis() as u64;
-        let cpu = cpu_counter.and_then(|counter| query.readings(counter)).and_then(cpu);
-        let gpu = gpu_counter.and_then(|counter| query.readings(counter)).and_then(gpu);
-        Some(json!({"cpu_cores": cpu, "gpu_percent": gpu, "sample_window_ms": window_ms}))
+        let network = NetworkWindow::finish(network);
+        let query = query.filter(Query::collect);
+        let sample_window_ms = timed.then(|| start.elapsed().as_millis() as u64);
+        let cpu = query.as_ref().zip(cpu_counter).and_then(|(query, counter)| query.readings(counter)).and_then(cpu);
+        let gpu = query.as_ref().zip(gpu_counter).and_then(|(query, counter)| query.readings(counter)).and_then(gpu);
+        Sample {
+            cpu_cores: cpu,
+            gpu_percent: gpu,
+            sample_window_ms,
+            memory,
+            network,
+        }
     }
 
     #[cfg(test)]
@@ -265,7 +288,7 @@ mod windows {
         #[ignore = "échantillonne les compteurs Windows locaux pendant environ 10 secondes"]
         fn windows_performance_sample_benchmark() {
             let mut durations = [0.0f64; 10];
-            let (mut cpu_count, mut gpu_count) = (0, 0);
+            let (mut cpu_count, mut gpu_count, mut memory_count, mut network_count) = (0, 0, 0, 0);
             for duration in &mut durations {
                 let start = Instant::now();
                 let report = super::super::sample();
@@ -282,9 +305,21 @@ mod windows {
                 if let Some(window) = report["sample_window_ms"].as_u64() {
                     assert!(window >= 1_000);
                 }
+                if let Some(available) = report["memory_available_bytes"].as_u64() {
+                    assert!(available <= report["memory_total_bytes"].as_u64().unwrap());
+                    memory_count += 1;
+                }
+                if let Some(adapters) = report["network_interfaces"].as_array() {
+                    for adapter in adapters {
+                        if let Some(receive) = adapter["receive_bytes_per_sec"].as_f64() {
+                            assert!(receive >= 0.0);
+                        }
+                    }
+                    network_count += 1;
+                }
             }
             durations.sort_by(f64::total_cmp);
-            println!("samples=10 cpu={cpu_count} gpu={gpu_count} p50_ms={:.3} p95_ms={:.3}",
+            println!("samples=10 cpu={cpu_count} gpu={gpu_count} memory={memory_count} network={network_count} p50_ms={:.3} p95_ms={:.3}",
                 durations[4], durations[9]);
         }
     }
