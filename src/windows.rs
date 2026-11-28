@@ -12,6 +12,16 @@ use windows_sys::Win32::{
     System::{EventLog::*, Services::*},
 };
 
+#[derive(Clone, Copy)]
+struct Text<'a> {
+    en: &'a str,
+    fr: &'a str,
+}
+
+const fn tr<'a>(en: &'a str, fr: &'a str) -> Text<'a> {
+    Text { en, fr }
+}
+
 #[derive(Default)]
 struct Report {
     findings: Vec<Value>,
@@ -19,21 +29,38 @@ struct Report {
 }
 
 impl Report {
-    fn check(&mut self, id: &str, name: &str, status: &str, detail: impl AsRef<str>) {
+    fn check(&mut self, id: &str, name: Text<'_>, status: &str, detail: Text<'_>) {
         self.checks.push(json!({
-            "id": id, "name": name, "status": status, "detail": detail.as_ref()
+            "id": id, "name": name.en, "status": status, "detail": detail.en,
+            "fr": { "name": name.fr, "detail": detail.fr }
         }));
     }
 
-    fn unavailable(&mut self, id: &str, name: &str, error: u32) {
-        self.check(id, name, "unavailable", format!("Windows error {error}."));
+    fn unavailable(&mut self, id: &str, name: Text<'_>, error: u32) {
+        self.check(
+            id,
+            name,
+            "unavailable",
+            tr(
+                &format!("Windows error {error}."),
+                &format!("Windows a renvoyé le code d’erreur {error}."),
+            ),
+        );
     }
 
-    fn finding(&mut self, id: &str, title: &str, evidence: &str, impact: &str, action: &str) {
+    fn finding(
+        &mut self,
+        id: &str,
+        title: Text<'_>,
+        evidence: Text<'_>,
+        impact: Text<'_>,
+        action: Text<'_>,
+    ) {
         self.findings.push(json!({
-            "id": id, "title": title, "evidence": evidence, "severity": "warning",
+            "id": id, "title": title.en, "evidence": evidence.en, "severity": "warning",
             "confidence": "high", "scope": "observed_symptom", "cause": "undetermined",
-            "impact": impact, "recommendation": action
+            "impact": impact.en, "recommendation": action.en,
+            "fr": { "title": title.fr, "evidence": evidence.fr, "impact": impact.fr, "recommendation": action.fr }
         }));
     }
 }
@@ -62,16 +89,35 @@ fn services(report: &mut Report) {
     // Both null arguments select the local machine's active SCM database.
     let manager = unsafe { OpenSCManagerW(ptr::null(), ptr::null(), SC_MANAGER_CONNECT) };
     if manager.is_null() {
-        report.unavailable("services.scm", "Service Control Manager", last_error());
+        report.unavailable(
+            "services.scm",
+            tr("Service Control Manager", "Gestionnaire des services"),
+            last_error(),
+        );
         return;
     }
     let manager = ScHandle(manager);
     for (name, label) in [
-        ("EventLog", "Windows Event Log service"),
-        ("wuauserv", "Windows Update service"),
-        ("BITS", "Background Intelligent Transfer Service"),
-        ("Dnscache", "DNS Client service"),
-        ("Dhcp", "DHCP Client service"),
+        (
+            "EventLog",
+            tr(
+                "Windows Event Log service",
+                "Service Journal d’événements Windows",
+            ),
+        ),
+        (
+            "wuauserv",
+            tr("Windows Update service", "Service Windows Update"),
+        ),
+        (
+            "BITS",
+            tr(
+                "Background Intelligent Transfer Service",
+                "Service de transfert intelligent en arrière-plan",
+            ),
+        ),
+        ("Dnscache", tr("DNS Client service", "Service Client DNS")),
+        ("Dhcp", tr("DHCP Client service", "Service Client DHCP")),
     ] {
         let id = format!("services.{name}");
         let name_w = wide(name);
@@ -98,31 +144,38 @@ fn services(report: &mut Report) {
             continue;
         }
         let state = match status.dwCurrentState {
-            SERVICE_RUNNING => "running",
-            SERVICE_STOPPED => "stopped",
-            SERVICE_PAUSED => "paused",
-            SERVICE_START_PENDING => "starting",
-            SERVICE_STOP_PENDING => "stopping",
-            SERVICE_PAUSE_PENDING => "pausing",
-            SERVICE_CONTINUE_PENDING => "resuming",
-            _ => "unknown",
+            SERVICE_RUNNING => tr("running", "en cours d’exécution"),
+            SERVICE_STOPPED => tr("stopped", "arrêté"),
+            SERVICE_PAUSED => tr("paused", "en pause"),
+            SERVICE_START_PENDING => tr("starting", "en cours de démarrage"),
+            SERVICE_STOP_PENDING => tr("stopping", "en cours d’arrêt"),
+            SERVICE_PAUSE_PENDING => tr("pausing", "en cours de mise en pause"),
+            SERVICE_CONTINUE_PENDING => tr("resuming", "en cours de reprise"),
+            _ => tr("unknown", "dans un état inconnu"),
         };
-        let evidence = format!(
-            "{name} is {state}. Win32 exit code {}, service exit code {}.",
-            status.dwWin32ExitCode, status.dwServiceSpecificExitCode
+        let win32_code = status.dwWin32ExitCode;
+        let service_code = status.dwServiceSpecificExitCode;
+        let en = format!(
+            "{name} is {}. Win32 exit code {win32_code}, service exit code {service_code}.",
+            state.en
         );
+        let fr = format!(
+            "Le service {name} est {}. Code de sortie Win32 {win32_code}, code du service {service_code}.",
+            state.fr
+        );
+        let evidence = tr(&en, &fr);
         let failure = service_error(status.dwCurrentState, status.dwWin32ExitCode);
         let check_status = match status.dwCurrentState {
             _ if failure => "review",
             SERVICE_RUNNING | SERVICE_STOPPED | SERVICE_PAUSED => "ok",
             _ => "partial",
         };
-        report.check(&id, label, check_status, &evidence);
+        report.check(&id, label, check_status, evidence);
         if failure {
             report.finding(
-                &id, &format!("{label} reported an unsuccessful stop"), &evidence,
-                "Features which depend on this service may be unavailable.",
-                "Check the service's dependency and failure events in Event Viewer before changing its configuration.",
+                &id, tr(&format!("{} reported an unsuccessful stop", label.en), &format!("Le service {name} a signalé une erreur à l’arrêt")), evidence,
+                tr("Features which depend on this service may be unavailable.", "Les fonctions qui dépendent de ce service peuvent être indisponibles."),
+                tr("Check the service's dependency and failure events in Event Viewer before changing its configuration.", "Dans l’Observateur d’événements, examinez les dépendances du service et les erreurs associées avant de modifier sa configuration."),
             );
         }
     }
@@ -137,65 +190,101 @@ impl Drop for EventHandle {
 
 struct EventRule {
     id: &'static str,
-    title: &'static str,
+    title: Text<'static>,
     log: &'static str,
     provider: &'static str,
     event_id: u32,
     threshold: usize,
-    impact: &'static str,
-    action: &'static str,
+    impact: Text<'static>,
+    action: Text<'static>,
 }
 
 const EVENTS: &[EventRule] = &[
     EventRule {
         id: "events.bugcheck",
-        title: "Windows stop errors",
+        title: tr("Windows stop errors", "Erreurs d’arrêt de Windows"),
         log: "System",
         provider: "Microsoft-Windows-WER-SystemErrorReporting",
         event_id: 1001,
         threshold: 1,
-        impact: "A stop error interrupted a previous Windows session.",
-        action: "Open the matching System event and record the stop code. Have the crash dump reviewed if the issue recurs.",
+        impact: tr(
+            "A stop error interrupted a previous Windows session.",
+            "Une erreur d’arrêt a interrompu une précédente session Windows.",
+        ),
+        action: tr(
+            "Open the matching System event and record the stop code. Have the crash dump reviewed if the issue recurs.",
+            "Dans le journal Système, ouvrez l’événement correspondant et relevez le code d’arrêt. Si l’incident se reproduit, faites analyser le fichier de vidage mémoire.",
+        ),
     },
     EventRule {
         id: "events.shutdown",
-        title: "Unexpected shutdowns",
+        title: tr("Unexpected shutdowns", "Arrêts inattendus"),
         log: "System",
         provider: "Microsoft-Windows-Kernel-Power",
         event_id: 41,
         threshold: 2,
-        impact: "Unexpected shutdowns can interrupt work and lose unsaved changes.",
-        action: "Compare the event times with power interruptions, forced restarts and stop errors before investigating hardware.",
+        impact: tr(
+            "Unexpected shutdowns can interrupt work and lose unsaved changes.",
+            "Un arrêt inattendu peut interrompre le travail et entraîner la perte des modifications en cours.",
+        ),
+        action: tr(
+            "Compare the event times with power interruptions, forced restarts and stop errors before investigating hardware.",
+            "Comparez l’heure des événements avec celle des coupures de courant, des redémarrages forcés et des erreurs d’arrêt avant d’examiner le matériel.",
+        ),
     },
     EventRule {
         id: "events.apps",
-        title: "Application crashes",
+        title: tr("Application crashes", "Plantages d’applications"),
         log: "Application",
         provider: "Application Error",
         event_id: 1000,
         threshold: 2,
-        impact: "One or more application sessions ended unexpectedly.",
-        action: "Use the matching Application events to identify the application and faulting module. Different applications can contribute to this count.",
+        impact: tr(
+            "One or more application sessions ended unexpectedly.",
+            "Une ou plusieurs sessions d’application se sont terminées de façon inattendue.",
+        ),
+        action: tr(
+            "Use the matching Application events to identify the application and faulting module. Different applications can contribute to this count.",
+            "Dans le journal Application, relevez le nom de l’application et du module en erreur pour chaque événement. Plusieurs applications peuvent contribuer au total.",
+        ),
     },
     EventRule {
         id: "events.service",
-        title: "Unexpected service terminations",
+        title: tr(
+            "Unexpected service terminations",
+            "Arrêts inattendus de services",
+        ),
         log: "System",
         provider: "Service Control Manager",
         event_id: 7031,
         threshold: 2,
-        impact: "Features that require affected services may have been interrupted.",
-        action: "Check the service names and recovery actions in the matching System events.",
+        impact: tr(
+            "Features that require affected services may have been interrupted.",
+            "Les fonctions qui dépendent des services concernés ont pu être interrompues.",
+        ),
+        action: tr(
+            "Check the service names and recovery actions in the matching System events.",
+            "Dans le journal Système, vérifiez les noms des services et les actions de récupération associées aux événements.",
+        ),
     },
     EventRule {
         id: "events.update",
-        title: "Update installation failures",
+        title: tr(
+            "Update installation failures",
+            "Échecs d’installation de mises à jour",
+        ),
         log: "System",
         provider: "Microsoft-Windows-WindowsUpdateClient",
         event_id: 20,
         threshold: 2,
-        impact: "An affected update may still be pending.",
-        action: "Compare KB numbers and error codes in the matching events with later successes in Windows Update history.",
+        impact: tr(
+            "An affected update may still be pending.",
+            "L’une des mises à jour concernées peut encore être en attente.",
+        ),
+        action: tr(
+            "Compare KB numbers and error codes in the matching events with later successes in Windows Update history.",
+            "Relevez les numéros de KB et les codes d’erreur dans les événements. Consultez l’historique Windows Update pour vérifier si les mises à jour concernées ont ensuite réussi.",
+        ),
     },
 ];
 
@@ -282,26 +371,32 @@ fn event_sample(rule: &EventRule, context: Option<&EventHandle>) -> Result<Event
 
 fn report_events(report: &mut Report, rule: &EventRule, sample: EventSample) {
     let prefix = if sample.count >= EVENT_CAP {
-        "At least "
+        tr("At least ", "au moins ")
     } else {
-        ""
+        tr("", "")
     };
-    let mut evidence = format!(
-        "{prefix}{} matching records in the last 24 hours. Log {}, provider {}, event {}.",
-        sample.count, rule.log, rule.provider, rule.event_id
+    let mut en = format!(
+        "{}{} matching records in the last 24 hours. Log {}, provider {}, event {}.",
+        prefix.en, sample.count, rule.log, rule.provider, rule.event_id
+    );
+    let mut fr = format!(
+        "Le journal {} a enregistré {}{} fois l’événement {} du fournisseur {} au cours des dernières 24 heures.",
+        rule.log, prefix.fr, sample.count, rule.event_id, rule.provider
     );
     if let Some(record) = sample.latest_record {
-        evidence.push_str(&format!(" Latest record #{record}."));
+        en.push_str(&format!(" Latest record #{record}."));
+        fr.push_str(&format!(" Dernier enregistrement nº {record}."));
     }
+    let evidence = tr(&en, &fr);
     let review = sample.count >= rule.threshold;
     report.check(
         rule.id,
         rule.title,
         if review { "review" } else { "ok" },
-        &evidence,
+        evidence,
     );
     if review {
-        report.finding(rule.id, rule.title, &evidence, rule.impact, rule.action);
+        report.finding(rule.id, rule.title, evidence, rule.impact, rule.action);
     }
 }
 
@@ -328,11 +423,28 @@ struct Adapters {
     dhcp: usize,
 }
 
-fn adapters() -> Result<Adapters, String> {
+enum NetworkError {
+    Windows(u32),
+    Description(Text<'static>),
+}
+
+impl NetworkError {
+    fn record(self, report: &mut Report, id: &str, name: Text<'_>) {
+        match self {
+            Self::Windows(code) => report.unavailable(id, name, code),
+            Self::Description(detail) => report.check(id, name, "unavailable", detail),
+        }
+    }
+}
+
+fn adapters() -> Result<Adapters, NetworkError> {
     let mut bytes = 15 * 1024u32;
     for _ in 0..3 {
         if bytes == 0 || bytes > 4 * 1024 * 1024 {
-            return Err("Adapter table exceeds the collection limit.".into());
+            return Err(NetworkError::Description(tr(
+                "Adapter table exceeds the collection limit.",
+                "La table des cartes réseau dépasse la limite de collecte.",
+            )));
         }
         // u64 provides the alignment required by the SDK's structure and its unions.
         let mut storage = vec![0u64; (bytes as usize).div_ceil(size_of::<u64>())];
@@ -353,7 +465,7 @@ fn adapters() -> Result<Adapters, String> {
             return Ok(Adapters::default());
         }
         if result != 0 {
-            return Err(format!("Windows error {result}."));
+            return Err(NetworkError::Windows(result));
         }
         let mut stats = Adapters::default();
         let base = storage.as_ptr() as usize;
@@ -367,7 +479,10 @@ fn adapters() -> Result<Adapters, String> {
                 || !next.is_aligned()
                 || traversed >= storage.len()
             {
-                return Err("Windows returned an inconsistent adapter table.".into());
+                return Err(NetworkError::Description(tr(
+                    "Windows returned an inconsistent adapter table.",
+                    "Windows a renvoyé une table de cartes réseau incohérente.",
+                )));
             }
             // On the supported Windows 11 target each node is the LH structure.
             let adapter = unsafe { &*next };
@@ -389,17 +504,23 @@ fn adapters() -> Result<Adapters, String> {
         }
         return Ok(stats);
     }
-    Err("Adapter configuration changed during three collection attempts.".into())
+    Err(NetworkError::Description(tr(
+        "Adapter configuration changed during three collection attempts.",
+        "La configuration des cartes réseau a changé lors de trois tentatives de lecture.",
+    )))
 }
 
-fn default_routes() -> Result<(usize, usize), String> {
+fn default_routes() -> Result<(usize, usize), NetworkError> {
     let mut table = ptr::null_mut();
     let result = unsafe { GetIpForwardTable2(AF_UNSPEC, &mut table) };
     if result != 0 {
-        return Err(format!("Windows error {result}."));
+        return Err(NetworkError::Windows(result));
     }
     if table.is_null() {
-        return Err("Windows returned an empty table pointer.".into());
+        return Err(NetworkError::Description(tr(
+            "Windows returned an empty table pointer.",
+            "Windows n’a fourni aucune table de routage exploitable.",
+        )));
     }
     struct RouteTable(*mut MIB_IPFORWARD_TABLE2);
     impl Drop for RouteTable {
@@ -413,7 +534,10 @@ fn default_routes() -> Result<(usize, usize), String> {
         return Ok((0, 0));
     }
     if len > 65536 {
-        return Err("Routing table exceeds the collection limit.".into());
+        return Err(NetworkError::Description(tr(
+            "Routing table exceeds the collection limit.",
+            "La table de routage dépasse la limite de collecte.",
+        )));
     }
     // The SDK's trailing Table[1] is a variable-size array with NumEntries rows.
     let first = unsafe { (&raw const (*table.0).Table).cast::<MIB_IPFORWARD_ROW2>() };
@@ -437,35 +561,38 @@ fn report_adapters(report: &mut Report, a: Adapters) {
         "{} of {} non-loopback adapters up ({} Ethernet, {} Wi-Fi). Among active adapters, {} have a unicast address, {} list DNS servers, {} enable DHCPv4.",
         a.up, a.total, a.ethernet_up, a.wifi_up, a.unicast, a.dns, a.dhcp
     );
+    let fr = format!(
+        "Le nombre de cartes actives hors bouclage est de {} sur {}, dont {} en Ethernet et {} en Wi-Fi. Parmi les cartes actives, {} ont une adresse de monodiffusion, {} indiquent des serveurs DNS et {} utilisent DHCPv4.",
+        a.up, a.total, a.ethernet_up, a.wifi_up, a.unicast, a.dns, a.dhcp
+    );
+    let detail = tr(&detail, &fr);
     let missing_address = a.up > 0 && a.unicast == 0;
     report.check(
         id,
-        "Network adapters",
+        tr("Network adapters", "Cartes réseau"),
         if missing_address { "review" } else { "ok" },
-        &detail,
+        detail,
     );
     if missing_address {
-        report.finding(id, "Active adapters have no unicast address", &detail,
-            "IP connections through these adapters may be unavailable until an address is assigned.",
-            "Check whether an IP address is expected on this connection, then review its DHCP lease or static configuration.");
+        report.finding(id, tr("Active adapters have no unicast address", "Les cartes réseau actives n’ont pas d’adresse de monodiffusion"), detail,
+            tr("IP connections through these adapters may be unavailable until an address is assigned.", "Ces cartes risquent de ne pas pouvoir établir de connexion IP avant de recevoir une adresse."),
+            tr("Check whether an IP address is expected on this connection, then review its DHCP lease or static configuration.", "Vérifiez si cette connexion doit disposer d’une adresse IP, puis examinez le bail DHCP ou la configuration statique."));
     }
 }
 
 fn network(report: &mut Report) {
+    let adapter_name = tr("Network adapters", "Cartes réseau");
+    let route_name = tr("Default routes", "Routes par défaut");
     match adapters() {
         Ok(stats) => report_adapters(report, stats),
-        Err(detail) => report.check(
-            "network.adapters",
-            "Network adapters",
-            "unavailable",
-            detail,
-        ),
+        Err(error) => error.record(report, "network.adapters", adapter_name),
     }
     match default_routes() {
-        Ok((v4, v6)) => report.check("network.routes", "Default routes", "ok", format!(
-            "{v4} IPv4 and {v6} IPv6 default routes in the local table. External connectivity was not probed."
+        Ok((v4, v6)) => report.check("network.routes", route_name, "ok", tr(
+            &format!("{v4} IPv4 and {v6} IPv6 default routes in the local table. External connectivity was not probed."),
+            &format!("La table locale compte {v4} entrées de route par défaut en IPv4 et {v6} en IPv6. La connectivité externe n’a pas été testée."),
         )),
-        Err(detail) => report.check("network.routes", "Default routes", "unavailable", detail),
+        Err(error) => error.record(report, "network.routes", route_name),
     }
 }
 
@@ -478,7 +605,10 @@ impl Drop for DeviceSet {
 
 fn devices(report: &mut Report) {
     let id = "devices.present";
-    let name = "Present Plug and Play devices";
+    let name = tr(
+        "Present Plug and Play devices",
+        "Périphériques Plug-and-Play présents",
+    );
     let set = unsafe {
         SetupDiGetClassDevsW(
             ptr::null(),
@@ -497,7 +627,10 @@ fn devices(report: &mut Report) {
     let mut partial = None;
     loop {
         if seen >= 8192 {
-            partial = Some("Device enumeration reached the 8192-entry limit.".to_owned());
+            partial = Some((
+                "Device enumeration reached the 8192-entry limit.".to_owned(),
+                "L’inventaire a atteint la limite de 8 192 périphériques.".to_owned(),
+            ));
             break;
         }
         let mut device = SP_DEVINFO_DATA {
@@ -507,8 +640,9 @@ fn devices(report: &mut Report) {
         if unsafe { SetupDiEnumDeviceInfo(set.0, seen, &mut device) } == 0 {
             let code = last_error();
             if code != ERROR_NO_MORE_ITEMS {
-                partial = Some(format!(
-                    "Device enumeration stopped with Windows error {code}."
+                partial = Some((
+                    format!("Device enumeration stopped with Windows error {code}."),
+                    format!("L’inventaire s’est arrêté sur le code d’erreur Windows {code}."),
                 ));
             }
             break;
@@ -530,11 +664,16 @@ fn devices(report: &mut Report) {
     let mut detail = format!(
         "{seen} present devices enumerated. {disabled} disabled (code 22). Status unavailable for {unavailable}."
     );
-    if let Some(reason) = &partial {
-        detail.push_str(&format!(" {reason}"));
+    let mut fr = format!(
+        "Windows a recensé {seen} périphériques présents. Le total des périphériques désactivés (code 22) est de {disabled}. L’état reste indisponible pour {unavailable} périphériques."
+    );
+    if let Some((reason_en, reason_fr)) = &partial {
+        detail.push_str(&format!(" {reason_en}"));
+        fr.push_str(&format!(" {reason_fr}"));
     }
     for (code, count) in &problems {
         detail.push_str(&format!(" Code {code} on {count} device(s)."));
+        fr.push_str(&format!(" Le code {code} apparaît {count} fois."));
     }
     let status = if partial.is_some() || unavailable != 0 {
         "partial"
@@ -543,11 +682,12 @@ fn devices(report: &mut Report) {
     } else {
         "ok"
     };
-    report.check(id, name, status, &detail);
+    let detail = tr(&detail, &fr);
+    report.check(id, name, status, detail);
     if !problems.is_empty() {
-        report.finding(id, "Windows reports a device problem", &detail,
-            "Affected devices may have limited functionality.",
-            "In Device Manager, compare the reported problem code with the affected device's status before changing its driver.");
+        report.finding(id, tr("Windows reports a device problem", "Windows signale un problème de périphérique"), detail,
+            tr("Affected devices may have limited functionality.", "Certaines fonctions des périphériques concernés peuvent être indisponibles."),
+            tr("In Device Manager, compare the reported problem code with the affected device's status before changing its driver.", "Dans le Gestionnaire de périphériques, vérifiez le code de problème et l’état du périphérique concerné avant de modifier son pilote."));
     }
 }
 
@@ -605,6 +745,50 @@ mod tests {
     }
 
     #[test]
+    fn both_languages_keep_event_identifiers_and_the_observed_count() {
+        for rule in EVENTS {
+            let mut report = Report::default();
+            report_events(
+                &mut report,
+                rule,
+                EventSample {
+                    count: EVENT_CAP,
+                    latest_record: Some(987),
+                },
+            );
+            let fr = &report.findings[0]["fr"];
+            let detail = fr["evidence"].as_str().unwrap();
+            assert!(detail.contains("au moins 32 fois"));
+            assert!(detail.contains("nº 987"));
+            assert!(detail.contains(rule.provider));
+            assert!(detail.contains(&rule.event_id.to_string()));
+            assert_eq!(report.checks[0]["fr"]["detail"], fr["evidence"]);
+            for key in ["title", "impact", "recommendation"] {
+                let translated = fr[key].as_str().unwrap();
+                assert!(!translated.is_empty());
+                assert_ne!(translated, report.findings[0][key].as_str().unwrap());
+            }
+        }
+    }
+
+    #[test]
+    fn localized_error_keeps_the_windows_code() {
+        let mut report = Report::default();
+        NetworkError::Windows(10022).record(
+            &mut report,
+            "network.routes",
+            tr("Default routes", "Routes par défaut"),
+        );
+        let check = &report.checks[0];
+        assert!(check["detail"].as_str().unwrap().contains("10022"));
+        assert_eq!(
+            check["fr"]["detail"],
+            "Windows a renvoyé le code d’erreur 10022."
+        );
+        assert_eq!(check["fr"]["name"], "Routes par défaut");
+    }
+
+    #[test]
     fn capped_event_count_is_a_lower_bound() {
         let mut report = Report::default();
         report_events(
@@ -652,7 +836,11 @@ mod tests {
     #[test]
     fn inaccessible_channels_do_not_create_findings() {
         let mut report = Report::default();
-        report.unavailable("events.shutdown", "Unexpected shutdowns", 5);
+        report.unavailable(
+            "events.shutdown",
+            tr("Unexpected shutdowns", "Arrêts inattendus"),
+            5,
+        );
         assert!(report.findings.is_empty());
         assert_eq!(report.checks[0]["status"], "unavailable");
     }

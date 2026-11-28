@@ -31,9 +31,9 @@ Les appels SetupAPI et Configuration Manager comptent les périphériques prése
 
 Hôte unique Windows 10 Pro x64, build 19045, AMD Ryzen 5 PRO 2400G, 8 processeurs logiques et 16 027 099 136 octets de RAM. Rust 1.100.0, cible x86_64-pc-windows-msvc. Sur cet hôte, les 13 contrôles ont retourné des observations lisibles. Les cinq comptages d'événements et les cinq états de service ont été comparés à Get-WinEvent et Get-Service. Le nombre de périphériques et les deux nombres de routes par défaut concordaient avec Get-PnpDevice -PresentOnly et Get-NetRoute -PolicyStore ActiveStore. L'absence d'adresse unicast sur une interface active déclenche une revue. Un poste hors connexion sans interface active ne déclenche pas cette règle.
 
-Les cinq tests unitaires de src/windows.rs valident les seuils d'événements, la borne de troncature, l'indisponibilité, les services arrêtés à la demande et la condition de diagnostic IP. Les entrées contrôlées sont synthétiques. Aucun test n'introduit une panne système sur l'hôte.
+Les cinq tests unitaires de décision de src/windows.rs valident les seuils d'événements, la borne de troncature, l'indisponibilité, les services arrêtés à la demande et la condition de diagnostic IP. Les entrées contrôlées sont synthétiques. Aucun test n'introduit une panne système sur l'hôte.
 
-Le binaire de banc Rust release (220 672 octets) appelle uniquement windows::scan(), sérialise le JSON sur sa sortie standard, puis quitte. Le chronomètre externe inclut le lancement et la terminaison du processus. Avec des compilations concurrentes sur le poste, une première exécution a pris 11 407,9 ms. Les cinq suivantes ont pris 1 093,0, 1 023,7, 1 327,6, 1 205,5 et 1 054,0 ms, soit une médiane de 1 093,0 ms. Cette série ne constitue pas une garantie de latence.
+Le binaire de banc Rust release de la révision aa59410 (220 672 octets) appelle uniquement windows::scan(), sérialise le JSON sur sa sortie standard, puis quitte. Le chronomètre externe inclut le lancement et la terminaison du processus. Avec des compilations concurrentes sur le poste, une première exécution a pris 11 407,9 ms. Les cinq suivantes ont pris 1 093,0, 1 023,7, 1 327,6, 1 205,5 et 1 054,0 ms, soit une médiane de 1 093,0 ms. Cette série ne constitue pas une garantie de latence.
 
 Une seconde série a relevé GetProcessTimes et GetProcessMemoryInfo pour ce processus après son arrêt. L'unité Mio correspond à 1 048 576 octets.
 
@@ -46,3 +46,9 @@ Une seconde série a relevé GetProcessTimes et GetProcessMemoryInfo pour ce pro
 | 5 | 1 170,2 | 46,9 | 5,79 |
 
 Le collecteur ne lance aucun processus enfant. Les mesures CPU et mémoire portent sur le processus de banc, hors services Windows consultés, interface, stockage et matériel. La concurrence de tâches et les caches n'étaient pas contrôlés. Cette passe couvre un seul build de Windows 10. Restent à qualifier Windows 11, ARM64, le comportement en environnement d'entreprise, la fiabilité des hypothèses sur des incidents étiquetés et les charges extrêmes.
+
+## Présentation en français et en anglais
+
+Le moteur enregistre les libellés anglais des contrôles et des constats dans les champs historiques. L’objet additionnel `fr` contient les libellés français, dont les preuves chiffrées, impacts et recommandations. Les identifiants techniques des journaux, fournisseurs, services et événements sont identiques dans les deux langues pour faciliter la recherche dans Windows. Les rapports enregistrés avant cet ajout restent lisibles en anglais.
+
+Les sept tests du module passent après cet ajout. Deux tests de traduction vérifient la conservation du nombre d’occurrences, des bornes de comptage, des identifiants et des codes d’erreur. Une exécution réelle du collecteur bilingue confirme la présence des libellés français pour les 13 contrôles et les constats renvoyés.
