@@ -91,6 +91,15 @@ fn device_store(app:&tauri::AppHandle)->Result<PathBuf,String> {
 }
 
 #[tauri::command]
+async fn optimization_snapshot(app:tauri::AppHandle)->Result<Value,String>{
+    let dir=device_store(&app)?;
+    background(move ||{
+        systemworks::entitlements::require(&dir,"optimization_snapshot")?;
+        systemworks::process_pressure::snapshot()
+    }).await
+}
+
+#[tauri::command]
 async fn performance_sample(app:tauri::AppHandle)->Result<Value,String>{
     static SAMPLING: Mutex<()> = Mutex::new(());
     let dir=device_store(&app)?;
@@ -171,6 +180,7 @@ fn main() {
             recovery_status,
             repair_history,
             performance_sample,
+            optimization_snapshot,
             dns_repair,
             account
         ])

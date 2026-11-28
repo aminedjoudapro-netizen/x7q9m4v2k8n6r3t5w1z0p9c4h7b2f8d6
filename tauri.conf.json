@@ -32,7 +32,8 @@
             "allow-repair-history",
             "allow-account",
             "allow-performance-sample",
-            "allow-dns-repair"
+            "allow-dns-repair",
+            "allow-optimization-snapshot"
           ]
         }
       ]
