@@ -7,6 +7,7 @@ use ring::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::ptr;
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
@@ -21,6 +22,12 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_SHARE_READ, FILE_SHARE_WRITE,
 };
+use windows_sys::Win32::{
+    Foundation::LocalFree,
+    Security::Cryptography::{
+        CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
+    },
+};
 
 type Result<T> = std::result::Result<T, String>;
 const STORE_ERROR: &str = "account_storage_error";
@@ -34,6 +41,8 @@ const PHOTO_PREFIX: &str = "data:image/png;base64,";
 const MAX_PNG: usize = 256 * 1024;
 const MAX_PHOTO_CHARS: usize = PHOTO_PREFIX.len() + MAX_PNG.div_ceil(3) * 4;
 const MAX_STORE: usize = 16 * 1024 * 1024;
+const MAX_SEALED: usize = MAX_STORE + 64 * 1024;
+const ACCOUNT_FILE: &str = "accounts.dpapi";
 const MAX_USERS: usize = 32;
 const FAILURE_LIMIT: u8 = 5;
 const DELAY_SECONDS: u64 = 60;
@@ -107,6 +116,60 @@ fn pin_dir(path: &Path) -> Result<File> {
         .map_err(|_| STORE_ERROR.to_owned())
 }
 
+// DPAPI's default scope is the current Windows user. The filesystem ACL can also
+// grant other local identities read access to the user's application data directory.
+enum Protection {
+    Seal,
+    Open,
+}
+
+fn protect(bytes: &mut [u8], operation: Protection) -> Result<Vec<u8>> {
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: u32::try_from(bytes.len()).map_err(|_| STORE_ERROR)?,
+        pbData: bytes.as_mut_ptr(),
+    };
+    let mut output = CRYPT_INTEGER_BLOB::default();
+    // The SDK borrows input for the synchronous call and allocates the result with LocalAlloc.
+    let ok = unsafe {
+        match operation {
+            Protection::Seal => CryptProtectData(
+                &input,
+                ptr::null(),
+                ptr::null(),
+                ptr::null(),
+                ptr::null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            ),
+            Protection::Open => CryptUnprotectData(
+                &input,
+                ptr::null_mut(),
+                ptr::null(),
+                ptr::null(),
+                ptr::null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            ),
+        }
+    };
+    if ok == 0 || output.pbData.is_null() {
+        return Err(STORE_ERROR.into());
+    }
+    let limit = match operation {
+        Protection::Seal => MAX_SEALED,
+        Protection::Open => MAX_STORE,
+    };
+    let length = output.cbData as usize;
+    let result = if length == 0 || length > limit {
+        Err(STORE_ERROR.into())
+    } else {
+        // DPAPI returned an initialized buffer of precisely cbData bytes.
+        Ok(unsafe { std::slice::from_raw_parts(output.pbData, length) }.to_vec())
+    };
+    unsafe { LocalFree(output.pbData.cast()) };
+    result
+}
+
 struct Store<'a> {
     path: &'a Path,
     _directories: [File; 2],
@@ -139,7 +202,7 @@ impl<'a> Store<'a> {
         let file = match OpenOptions::new()
             .read(true)
             .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(self.path.join("accounts.json"))
+            .open(self.path.join(ACCOUNT_FILE))
             .and_then(|f| checked(f, false))
         {
             Ok(file) => file,
@@ -147,12 +210,13 @@ impl<'a> Store<'a> {
             Err(_) => return Err(STORE_ERROR.into()),
         };
         let mut raw = Vec::new();
-        file.take(MAX_STORE as u64 + 1)
+        file.take(MAX_SEALED as u64 + 1)
             .read_to_end(&mut raw)
             .map_err(|_| STORE_ERROR)?;
-        if raw.len() > MAX_STORE {
+        if raw.len() > MAX_SEALED {
             return Err(STORE_ERROR.into());
         }
+        let raw = protect(&mut raw, Protection::Open)?;
         let db: Database = serde_json::from_slice(&raw).map_err(|_| STORE_ERROR)?;
         if db.schema != 1
             || db.pbkdf2_sha256_iterations != ITERATIONS.get()
@@ -177,10 +241,11 @@ impl<'a> Store<'a> {
     }
 
     fn save(&self, db: &Database) -> Result<()> {
-        let raw = serde_json::to_vec(db).map_err(|_| STORE_ERROR)?;
+        let mut raw = serde_json::to_vec(db).map_err(|_| STORE_ERROR)?;
         if raw.len() > MAX_STORE {
             return Err("account_limit".into());
         }
+        let sealed = protect(&mut raw, Protection::Seal)?;
         let pending = self.path.join("accounts.pending");
         // Holding the process-wide file lock makes a leftover pending entry a stale, uncommitted write.
         match fs::remove_file(&pending) {
@@ -189,11 +254,11 @@ impl<'a> Store<'a> {
             Err(_) => return Err(STORE_ERROR.into()),
         }
         let mut file = File::create_new(&pending).map_err(|_| STORE_ERROR)?;
-        file.write_all(&raw)
+        file.write_all(&sealed)
             .and_then(|_| file.sync_all())
             .map_err(|_| STORE_ERROR)?;
         drop(file);
-        fs::rename(&pending, self.path.join("accounts.json")).map_err(|_| STORE_ERROR.to_owned())
+        fs::rename(&pending, self.path.join(ACCOUNT_FILE)).map_err(|_| STORE_ERROR.to_owned())
     }
 }
 
@@ -566,7 +631,7 @@ mod tests {
         let b = Accounts::default();
         let fresh = a.handle(dir, &json!({"action":"state"})).unwrap();
         assert_eq!(fresh, signed_out());
-        assert!(!dir.join("accounts.json").exists());
+        assert!(!dir.join(ACCOUNT_FILE).exists());
         assert_eq!(
             a.handle(dir, &json!({"action":"profile","name":"X"})),
             Err(SIGN_IN.into())
@@ -576,7 +641,11 @@ mod tests {
         assert_eq!(state["name"], "Léa");
         assert_eq!(register(&b, dir, "Alpha"), Err("account_exists".into()));
         assert_eq!(b.handle(dir, &json!({"action":"state"})).unwrap(), fresh);
-        let bytes = fs::read_to_string(dir.join("accounts.json")).unwrap();
+        let mut encrypted = fs::read(dir.join(ACCOUNT_FILE)).unwrap();
+        assert!(serde_json::from_slice::<Value>(&encrypted).is_err());
+        assert!(!encrypted.windows(5).any(|part| part == b"alpha"));
+        let decoded = protect(&mut encrypted, Protection::Open).unwrap();
+        let bytes = String::from_utf8(decoded).unwrap();
         assert!(!bytes.contains(PASS));
         assert_eq!(
             serde_json::from_str::<Value>(&bytes).unwrap()["pbkdf2_sha256_iterations"],
@@ -746,12 +815,28 @@ mod tests {
             String::from_utf8_lossy(&result.stderr)
         );
         assert!(String::from_utf8_lossy(&result.stdout).contains("1 passed"));
-        assert!(!fixture.0.join("accounts.json").exists());
+        assert!(!fixture.0.join(ACCOUNT_FILE).exists());
         drop(held);
         assert_eq!(
             register(&Accounts::default(), &fixture.0, "alpha").unwrap()["signedIn"],
             true
         );
+    }
+
+    #[test]
+    fn protected_store_rejects_changed_ciphertext_without_resetting_accounts() {
+        let fixture = Fixture::new();
+        register(&Accounts::default(), &fixture.0, "alpha").unwrap();
+        let file = fixture.0.join(ACCOUNT_FILE);
+        let mut encrypted = fs::read(&file).unwrap();
+        let last = encrypted.len() - 1;
+        encrypted[last] ^= 0x80;
+        fs::write(&file, &encrypted).unwrap();
+        assert_eq!(
+            login(&Accounts::default(), &fixture.0, "alpha", PASS),
+            Err(STORE_ERROR.into())
+        );
+        assert_eq!(fs::read(&file).unwrap(), encrypted);
     }
 
     #[test]
@@ -763,13 +848,13 @@ mod tests {
             Err("account_busy".into())
         );
         drop(lock);
-        fs::write(fixture.0.join("accounts.json"), b"incomplete").unwrap();
+        fs::write(fixture.0.join(ACCOUNT_FILE), b"incomplete").unwrap();
         assert_eq!(
             register(&Accounts::default(), &fixture.0, "alpha"),
             Err(STORE_ERROR.into())
         );
         assert_eq!(
-            fs::read(fixture.0.join("accounts.json")).unwrap(),
+            fs::read(fixture.0.join(ACCOUNT_FILE)).unwrap(),
             b"incomplete"
         );
     }
