@@ -562,3 +562,51 @@ input[type="checkbox"] { width: 18px; height: 18px; margin-right: 2px; flex: non
   .workspace-nav { margin-top: 14px; }
 }
 .scan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.page:has(.dashboard-heading) { position: relative; isolation: isolate; }
+.page:has(.dashboard-heading)::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(380px, 50vh);
+  background:
+    radial-gradient(ellipse at 35% 0%, color-mix(in srgb, var(--blue) 9%, transparent), transparent 67%),
+    radial-gradient(circle, color-mix(in srgb, var(--blue) 22%, transparent) .6px, transparent .8px) 0 0 / 12px 12px;
+  mask-image: linear-gradient(#000 4%, transparent 97%);
+  pointer-events: none;
+  content: "";
+}
+.dashboard-heading { row-gap: 11px; }
+.dashboard-heading h1 { letter-spacing: -.043em; }
+.dashboard-resources > .section-head { margin-bottom: 10px; }
+.dashboard-snapshot { grid-template-columns: minmax(205px, .69fr) minmax(0, 2.55fr); }
+.dashboard-snapshot .health-panel {
+  padding-inline-start: 23px;
+  background: linear-gradient(148deg, var(--health-surface) -9%, var(--surface) 64%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--health-accent) 13%, transparent);
+}
+.dashboard-snapshot .health-symbol { color: var(--health-accent); }
+.dashboard-snapshot .health-facts {
+  border-top-color: color-mix(in srgb, var(--health-accent) 24%, var(--line));
+}
+.dashboard-snapshot .metric { position: relative; isolation: isolate; }
+.dashboard-snapshot .metric::before {
+  position: absolute;
+  z-index: -1;
+  inset: 44% 8px 10px 47%;
+  background: radial-gradient(ellipse at 70% 42%, color-mix(in srgb, var(--metric-color) 15%, transparent), transparent 70%);
+  pointer-events: none;
+  content: "";
+}
+.dashboard-snapshot .gauge { width: min(100%, 166px); }
+.dashboard-snapshot .gauge-fill { stroke-width: 2.5; }
+.dashboard-snapshot .gauge-tick.active { stroke-width: 1.9; }
+.dashboard-snapshot .metric-readout strong { font-size: clamp(27px, 3.1vw, 45px); }
+.dashboard-shortcuts .button { border-color: color-mix(in srgb, var(--blue) 20%, var(--line)); }
+@media (max-width: 940px) {
+  .dashboard-snapshot { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .page:has(.dashboard-heading)::before, .dashboard-snapshot .metric::before { display: none; }
+  .dashboard-snapshot .health-panel { background: Canvas; box-shadow: none; }
+}

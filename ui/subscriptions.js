@@ -32,7 +32,11 @@ const copy = {
     current: "Offre actuelle", active: "Licence de ce poste", unknown: "Statut indisponible",
     loading: "Chargement des tarifs…", catalogError: "Les tarifs sont indisponibles.", retry: "Réessayer",
     month: "Mensuel", year: "Annuel", periods: "Période tarifaire", currency: "Tarifs provisoires en euros.",
+    categories: "Catégorie d’offres", personal: "Particuliers", organization: "Entreprises",
     monthUnit: "par mois", yearUnit: "par an", quote: "Sur devis", prices: "Tarifs des offres",
+    savings: "Économie avec l’annuel", saveYear: price => `${price} économisés par an`,
+    savingsBasis: "Écart par rapport à douze paiements mensuels.",
+    addedBenefits: "Disponible à partir de cette offre",
     comparison: "Comparer les offres", comparisonHint: "Droits disponibles et limites de cette version.",
     benefit: "Fonctionnalité", included: "Inclus", absent: "Non inclus", planned: "À venir", toConfirm: "À confirmer",
     noSpec: "Nombre d’appareils à confirmer", perDevice: "Licence hors ligne liée à un poste",
@@ -53,7 +57,11 @@ const copy = {
     current: "Current plan", active: "License on this device", unknown: "Status unavailable",
     loading: "Loading pricing…", catalogError: "Pricing is unavailable.", retry: "Try again",
     month: "Monthly", year: "Annual", periods: "Billing period", currency: "Provisional prices in euros.",
+    categories: "Plan category", personal: "Individuals", organization: "Businesses",
     monthUnit: "per month", yearUnit: "per year", quote: "By quote", prices: "Plan pricing",
+    savings: "Annual savings", saveYear: price => `Save ${price} per year`,
+    savingsBasis: "Compared with twelve monthly payments.",
+    addedBenefits: "Available from this plan",
     comparison: "Compare plans", comparisonHint: "Available features and limits of this version.",
     benefit: "Feature", included: "Included", absent: "Not included", planned: "Planned", toConfirm: "To be confirmed",
     noSpec: "Number of devices to be confirmed", perDevice: "Offline license tied to one device",
@@ -72,6 +80,7 @@ const copy = {
 };
 
 let period = "monthly";
+let selectedCategory;
 
 export function subscriptionsTitle(language) {
   return copy[language]?.title ?? copy.fr.title;
@@ -151,6 +160,12 @@ function tierKind(name) {
   return ["Business Standard", "Business Premium", "Enterprise"].includes(name) ? "organization" : "personal";
 }
 
+function annualSavings(row) {
+  if (row.monthlyCents === null || row.annualCents === null) return null;
+  const fullYear = row.monthlyCents * 12;
+  return Number.isSafeInteger(fullYear) ? Math.max(0, fullYear - row.annualCents) : null;
+}
+
 function deviceText(row, t) {
   if (Number.isSafeInteger(row.devices) && row.devices > 0) return String(row.devices);
   if (row.name === "Free") return t.freeDevice;
@@ -163,21 +178,41 @@ function limitText(row, t) {
 }
 
 function planPrices(row, language, t) {
+  const savings = annualSavings(row);
   return el("dl", { className: "plan-prices" },
     [["monthly", t.month, t.monthUnit, row.monthlyCents], ["annual", t.year, t.yearUnit, row.annualCents]]
       .map(([key, label, unit, amount]) => el("div", { className: "plan-price", "data-period": key },
         el("dt", {}, label), el("dd", {}, el("strong", {}, displayPrice(amount, language, t.quote)),
-          amount === null ? null : el("span", {}, unit)))));
+          amount === null ? null : el("span", {}, unit)),
+        key === "annual" && savings > 0 ? el("dd", { className: "plan-savings" },
+          t.saveYear(displayPrice(savings, language, t.quote))) : null)));
+}
+
+function newToPlan(feature, row, matrix) {
+  if (feature.base) return false;
+  const earlier = Object.keys(plans).slice(0, Object.keys(plans).indexOf(row.name));
+  return earlier.every(name => {
+    const rights = rightsFor(matrix, name);
+    return rights && !hasFeature(feature, rights);
+  });
 }
 
 function benefits(row, matrix, language, t) {
   const rights = rightsFor(matrix, row.name);
   const known = features.filter(feature => hasFeature(feature, rights));
+  const additions = new Set(known.filter(feature => newToPlan(feature, row, matrix)));
+  const list = items => el("ul", { className: "plan-benefits" }, items.map(feature => el("li", {},
+    icon("check", 16), feature.labels[language === "en" ? 1 : 0])));
   return [
-    el("ul", { className: "plan-benefits" }, known.map(feature => el("li", {},
-      icon("check", 16), feature.labels[language === "en" ? 1 : 0]))),
+    additions.size ? el("div", { className: "plan-additions" },
+      el("p", { className: "plan-new-feature" }, t.addedBenefits), list([...additions])) : null,
+    list(known.filter(feature => !additions.has(feature))),
     !rights && row.name !== "Free" ? el("p", { className: "plan-muted" }, t.benefitsUnavailable) : null
   ];
+}
+
+function offerButtonId(row) {
+  return "subscription-offer-" + Object.keys(plans).indexOf(row.name);
 }
 
 function planCard(row, matrix, language, t, activePlan, actions) {
@@ -185,15 +220,15 @@ function planCard(row, matrix, language, t, activePlan, actions) {
   return el("article", { className: `plan-card card ${tierKind(row.name)}${active ? " current" : ""}`,
     "data-plan": row.name },
     el("header", { className: "plan-card-heading" },
-      el("h2", {}, row.name), active ? badge(t.current, "good") : null),
+      el("h3", {}, row.name), active ? badge(t.current, "good") : null),
     el("p", { className: "plan-description" }, plans[row.name][language === "en" ? 1 : 0]),
     planPrices(row, language, t),
-    benefits(row, matrix, language, t),
-    el("dl", { className: "plan-constraints" }, el("div", {}, el("dt", {}, t.devices), el("dd", {}, deviceText(row, t))),
-      el("div", {}, el("dt", {}, t.limits), el("dd", {}, limitText(row, t)))),
     row.name === "Free"
       ? button(t.openDiagnostics, "arrow", () => actions.show("diagnostics"), { kind: "secondary" })
-      : button(t.details(row.name), "info", () => actions.details(row), { kind: "secondary" }));
+      : button(t.details(row.name), "info", () => actions.details(row), { kind: "secondary", id: offerButtonId(row) }),
+    benefits(row, matrix, language, t),
+    el("dl", { className: "plan-constraints" }, el("div", {}, el("dt", {}, t.devices), el("dd", {}, deviceText(row, t))),
+      el("div", {}, el("dt", {}, t.limits), el("dd", {}, limitText(row, t)))));
 }
 
 function comparison(rows, matrix, language, t) {
@@ -201,6 +236,10 @@ function comparison(rows, matrix, language, t) {
   const entries = [
     [t.month, row => displayPrice(row.monthlyCents, language, t.quote)],
     [t.year, row => displayPrice(row.annualCents, language, t.quote)],
+    [t.savings, row => {
+      const savings = annualSavings(row);
+      return savings === null ? "—" : displayPrice(savings, language, t.quote);
+    }],
     [t.devices, row => deviceText(row, t)],
     ...features.map(feature => [feature.labels[langIndex], row => {
       if (feature.planned) return t.planned;
@@ -221,11 +260,11 @@ function comparison(rows, matrix, language, t) {
           rows.map(row => el("td", {}, value(row)))))))));
 }
 
-function periodPicker(t, update) {
-  return el("fieldset", { className: "subscription-period" }, el("legend", { className: "sr-only" }, t.periods),
-    [["monthly", t.month], ["annual", t.year]].map(([key, label]) => {
-      const radio = el("input", { name: "subscription-period", type: "radio", value: key, checked: period === key });
-      radio.addEventListener("change", () => { period = key; update(key); });
+function selector(name, title, options, selected, update) {
+  return el("fieldset", { className: "subscription-period" }, el("legend", { className: "sr-only" }, title),
+    options.map(([key, label]) => {
+      const radio = el("input", { name, type: "radio", value: key, checked: selected === key });
+      radio.addEventListener("change", () => update(key));
       return el("label", {}, radio, el("span", {}, label));
     }));
 }
@@ -269,17 +308,34 @@ export function subscriptionView({ language, account, loading, retry, show, acti
         planPrices(row, language, t), ...benefits(row, matrix, language, t).filter(Boolean),
         el("p", { className: "plan-muted" }, deviceText(row, t)),
         el("p", { className: "plan-muted" }, limitText(row, t)),
-        el("p", { className: "plan-muted" }, t.noCheckout));
+        el("p", { className: "plan-muted" }, t.noCheckout),
+        el("div", { className: "dialog-actions" }, button(t.activate, "recovery", () => {
+          detail.close();
+          activate(offerButtonId(row));
+        }, { kind: "primary" })));
       detail.showModal();
     }
   };
-  const grid = el("div", { className: "subscriptions-grid", "data-period": period },
-    rows.map(row => planCard(row, matrix, language, t, activePlan, actions)));
+  const category = selectedCategory ?? tierKind(activePlan);
+  const categoryHeading = el("h2", { className: "subscription-category-heading" }, t[category]);
+  const grid = el("div", { className: "subscriptions-grid", "data-period": period });
+  const compare = el("div", { className: "subscription-compare-slot" });
+  function showCategory(key) {
+    categoryHeading.textContent = t[key];
+    const group = rows.filter(row => tierKind(row.name) === key);
+    grid.dataset.category = key;
+    grid.replaceChildren(...group.map(row => planCard(row, matrix, language, t, activePlan, actions)));
+    compare.replaceChildren(comparison(group, matrix, language, t));
+  }
+  showCategory(category);
+
   return [heading, el("div", { className: "subscriptions" }, summary, trialPanel(account?.trial, t, language, show),
     el("section", { className: "subscriptions-plans", "aria-label": t.prices },
       el("header", { className: "subscriptions-plan-controls" },
-        el("p", { className: "plan-muted" }, t.currency),
-        periodPicker(t, key => { grid.dataset.period = key; })),
-      grid),
-    comparison(rows, matrix, language, t), historyTable(account?.licenseHistory, t, language), detail)];
+        selector("subscription-category", t.categories, [["personal", t.personal], ["organization", t.organization]],
+          category, key => { selectedCategory = key; showCategory(key); }),
+        selector("subscription-period", t.periods, [["monthly", t.month], ["annual", t.year]],
+          period, key => { period = key; grid.dataset.period = key; })),
+      categoryHeading, el("p", { className: "plan-muted" }, t.currency + " " + t.savingsBasis), grid),
+    compare, historyTable(account?.licenseHistory, t, language), detail)];
 }
