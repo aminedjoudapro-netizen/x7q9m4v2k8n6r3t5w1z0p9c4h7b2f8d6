@@ -1,0 +1,11 @@
+[package]
+name = "systemworks-report-export"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "LicenseRef-SystemWorks-Proprietary"
+
+[dependencies]
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = { version = "=1.0.154", features = ["raw_value"] }

@@ -1,0 +1,28 @@
+{
+  "timestamp": "2024-05-17T15:23:09.123Z",
+  "machine_name": "SYNTHETIC-HOST-α",
+  "serial": "SYNTHETIC-SERIAL-424242",
+  "path": "C:\\Users\\SYNTHETIC-USER\\Données",
+  "hardware": {
+    "cpu_name": "SYNTHETIC-CPU-😀",
+    "gpu_name": "SYNTHETIC-GPU-猫",
+    "disk_free_bytes": 123456789012345,
+    "memory_total_bytes": 999999999999
+  },
+  "diagnostics": {
+    "checks": [
+      {"id":"services.EventLog","status":"ok","name":"SYNTHETIC-NAME","detail":"SYNTHETIC-PRIVATE-DETAIL"},
+      {"id":"events.shutdown","status":"review","detail":"Latest record #767676.","fr":{"detail":"SYNTHETIC-PRIVATE-FR-É"}},
+      {"id":"events.apps","status":"partial","detail":"SYNTHETIC-PROGRAM.exe"},
+      {"id":"network.adapters","status":"unavailable","detail":"203.0.113.42"},
+      {"id":"devices.present","status":42424242},
+      {"id":"SYNTHETIC-UNKNOWN-猫","status":"ok"}
+    ],
+    "findings": [
+      {"id":"events.shutdown","evidence":"SYNTHETIC-EVIDENCE","recommendation":"SYNTHETIC-RECOMMENDATION"},
+      {"id":"events.shutdown","title":"SYNTHETIC-DUPLICATE"},
+      {"id":"storage.system_free_space","evidence":"123456789012345 bytes"},
+      {"id":"SYNTHETIC-UNKNOWN-FINDING","title":"SYNTHETIC-PRIVATE-TITLE"}
+    ]
+  }
+}
