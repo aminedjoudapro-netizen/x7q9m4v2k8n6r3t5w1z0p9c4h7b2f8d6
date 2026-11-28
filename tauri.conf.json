@@ -30,7 +30,10 @@
             "allow-history",
             "allow-recovery-status",
             "allow-repair-history",
-            "allow-account"
+            "allow-account",
+            "allow-performance-sample",
+            "allow-dns-repair",
+            "allow-optimization-snapshot"
           ]
         }
       ]

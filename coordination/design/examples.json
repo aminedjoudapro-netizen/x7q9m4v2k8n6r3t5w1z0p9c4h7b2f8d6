@@ -1,0 +1,152 @@
+{
+  "synthetic": true,
+  "examples": [
+    {
+      "name": "historical_report",
+      "contract": "report",
+      "value": {
+        "timestamp": "2026-01-02T03:04:05Z",
+        "hardware": {
+          "cpu_percent": 0,
+          "memory_total_bytes": null
+        },
+        "diagnostics": {
+          "findings": [],
+          "checks": []
+        }
+      }
+    },
+    {
+      "name": "manual_procedure",
+      "contract": "report",
+      "value": {
+        "timestamp": "2026-01-02T03:04:05Z",
+        "hardware": {},
+        "diagnostics": {
+          "findings": [],
+          "checks": [],
+          "procedures": [
+            {
+              "title": "Review storage usage",
+              "evidence": "Synthetic low-space observation",
+              "steps": [
+                "Review the categories in Windows Storage settings."
+              ],
+              "fr": {
+                "title": "Examiner l’utilisation du stockage",
+                "evidence": "Observation synthétique de faible espace",
+                "steps": [
+                  "Examiner les catégories dans les paramètres de stockage Windows."
+                ],
+                "preconditions": [
+                  "Utiliser le compte Windows habituel."
+                ],
+                "verification": "Relever les catégories examinées."
+              },
+              "findingId": "synthetic.storage_review",
+              "procedureId": "synthetic.inspect_storage",
+              "mode": "manual",
+              "risk": "low",
+              "cause": "undetermined",
+              "confidence": "low",
+              "preconditions": [
+                "Use the standard Windows account."
+              ],
+              "verification": "Record the categories reviewed."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "historical_account",
+      "contract": "accountState",
+      "value": {
+        "plan": "Advanced"
+      }
+    },
+    {
+      "name": "entitled_account",
+      "contract": "accountState",
+      "value": {
+        "plan": "Professional",
+        "edition": "Professional",
+        "features": [
+          "performance_sample",
+          "dns_repair",
+          "advanced_correlation",
+          "optimization_snapshot"
+        ]
+      }
+    },
+    {
+      "name": "sample_with_zero_and_unavailable_gpu",
+      "contract": "performanceSample",
+      "value": {
+        "cpu_cores": [
+          {
+            "group": 0,
+            "index": 0,
+            "percent": 0
+          }
+        ],
+        "gpu_percent": null,
+        "sample_window_ms": 1000
+      }
+    },
+    {
+      "name": "sample_without_available_counters",
+      "contract": "performanceSample",
+      "value": {
+        "cpu_cores": null,
+        "gpu_percent": null,
+        "sample_window_ms": null
+      }
+    },
+    {
+      "name": "confirmed_dns_request",
+      "contract": "dnsRequest",
+      "value": {
+        "confirmed": true
+      }
+    },
+    {
+      "name": "measured_dns_result",
+      "contract": "dnsResult",
+      "value": {
+        "state": "verified",
+        "reason": "empty_cache_observed",
+        "id": "dns-client-cache",
+        "beforeCount": 3,
+        "afterCount": 0,
+        "rollbackAvailable": false
+      }
+    },
+    {
+      "name": "unavailable_dns_result",
+      "contract": "dnsResult",
+      "value": {
+        "state": "failed",
+        "reason": "precheck_unavailable",
+        "id": "dns-client-cache",
+        "beforeCount": null,
+        "afterCount": null,
+        "rollbackAvailable": false
+      }
+    },
+    {
+      "name": "optimization_snapshot",
+      "contract": "optimizationSnapshot",
+      "value": {
+        "top": [
+          {
+            "name": "synthetic-example.exe",
+            "working_set_bytes": 4194304
+          }
+        ],
+        "readable": 1,
+        "unavailable": 1
+      }
+    }
+  ]
+}

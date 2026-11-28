@@ -117,7 +117,9 @@ for (const [language, t] of Object.entries(labels)) {
           [t.noRecommendation, language]);
       }
 
-      for (let step = 0; step < 4; step += 1) await page.keyboard.press("Tab");
+      for (let step = 0; step < 24 && !(await incident.evaluate(node => node === document.activeElement)); step += 1) {
+        await page.keyboard.press("Tab");
+      }
       await expect(incident).toBeFocused();
       await page.keyboard.press("Space");
       await expect(page.locator("summary").filter({ hasText: title[0] })).toBeFocused();

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-optimization-snapshot"
+description = "Enables the optimization_snapshot command without any pre-configured scope."
+commands.allow = ["optimization_snapshot"]
+
+[[permission]]
+identifier = "deny-optimization-snapshot"
+description = "Denies the optimization_snapshot command without any pre-configured scope."
+commands.deny = ["optimization_snapshot"]

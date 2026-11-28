@@ -16,3 +16,7 @@ Le dépôt privé aminedjoudapro-netizen/SystemWorks est la référence commune.
 Prendre une mission exclusivement via son issue. La prise en charge Cloud est confirmée par un commentaire signé du compte exécutant, accompagné de la branche et du label in-progress. Une issue ready peut être récupérée dès que le deuxième environnement dispose d’un accès en lecture et écriture au dépôt. Son démarrage effectif dépend de sa session et de ses autorisations.
 
 Les décisions partagées vont dans CODEX-COORDINATION. Les détails d’avancement restent dans chaque issue. Vérifier les commentaires, PR et SHA à l’ouverture de toute session active et après chaque livraison. Le responsable local tranche les conflits et accepte les PR uniquement après revue et vérification des résultats.
+
+### Reprise locale de la refonte
+
+Codex Cloud a épuisé son quota. La direction locale reprend les missions 40 à 43 et la revue des contributions 36 à 39 dans `local/redesign-integration`. Les quatre vues utilisent les commandes natives de mesure et de réparation. L’accès gratuit conserve les preuves de diagnostic. La qualification de la purge DNS sur une VM jetable et les essais sur Windows 11 restent ouverts.

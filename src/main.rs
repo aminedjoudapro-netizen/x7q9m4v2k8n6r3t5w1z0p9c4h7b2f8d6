@@ -85,6 +85,43 @@ async fn repair_history(app: tauri::AppHandle, confirmed: bool) -> Result<Value,
 static ACCOUNTS: OnceLock<Accounts> = OnceLock::new();
 static ACCOUNT_GATE: Mutex<()> = Mutex::new(());
 
+fn device_store(app:&tauri::AppHandle)->Result<PathBuf,String> {
+    let leaf=if std::env::args_os().any(|v|v=="--validation-profile") {"validation-account"} else {"account"};
+    Ok(app.path().app_local_data_dir().map_err(|e|e.to_string())?.join(leaf).join("device"))
+}
+
+#[tauri::command]
+async fn optimization_snapshot(app:tauri::AppHandle)->Result<Value,String>{
+    let dir=device_store(&app)?;
+    background(move ||{
+        systemworks::entitlements::require(&dir,"optimization_snapshot")?;
+        systemworks::process_pressure::snapshot()
+    }).await
+}
+
+#[tauri::command]
+async fn performance_sample(app:tauri::AppHandle)->Result<Value,String>{
+    static SAMPLING: Mutex<()> = Mutex::new(());
+    let dir=device_store(&app)?;
+    background(move ||{
+        let _guard=SAMPLING.try_lock().map_err(|_|"sample_busy")?;
+        systemworks::entitlements::require(&dir,"performance_sample")?;
+        Ok(systemworks::performance_sample::sample())
+    }).await
+}
+
+#[tauri::command]
+async fn dns_repair(app:tauri::AppHandle,confirmed:bool)->Result<Value,String>{
+    static REPAIR: Mutex<()> = Mutex::new(());
+    if !confirmed {return Err("dns_confirmation_required".into())}
+    let dir=device_store(&app)?;
+    background(move ||{
+        let _guard=REPAIR.try_lock().map_err(|_|"repair_busy")?;
+        systemworks::entitlements::require(&dir,"dns_repair")?;
+        systemworks::dns_repair::repair(confirmed)
+    }).await
+}
+
 #[tauri::command]
 async fn account(app: tauri::AppHandle, request: Value) -> Result<Value, String> {
     let leaf = if std::env::args_os().any(|arg| arg == "--validation-profile") {
@@ -125,6 +162,8 @@ async fn account(app: tauri::AppHandle, request: Value) -> Result<Value, String>
             (accounts.handle(&profile, &request)?, device)
         };
         let fields = state.as_object_mut().ok_or("account_invalid_state")?;
+        fields.insert("edition".into(), Value::from(systemworks::entitlements::edition(&device["plan"])));
+        fields.insert("features".into(),serde_json::json!(systemworks::entitlements::features(&device["plan"])));
         for key in ["plan","deviceId","devices","expires"] {
             fields.insert(key.into(),device.get(key).ok_or("license-invalid")?.clone());
         }
@@ -140,6 +179,9 @@ fn main() {
             history,
             recovery_status,
             repair_history,
+            performance_sample,
+            optimization_snapshot,
+            dns_repair,
             account
         ])
         .run(tauri::generate_context!())
