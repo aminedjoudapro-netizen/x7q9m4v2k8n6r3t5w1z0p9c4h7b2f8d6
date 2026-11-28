@@ -358,13 +358,21 @@ function incidentsPanel(t, report, rows) {
   );
 }
 
+function repairAction(report) {
+  const fr = preferences.language === "fr";
+  if (state.recovery?.can_repair) {
+    return button(fr ? "Réparer l’historique" : "Repair history", "recovery", () => show("recovery"));
+  }
+  if (!report?.diagnostics?.procedures?.some(row => row?.mode === "manual")) return null;
+  return button(fr ? "Voir les réparations guidées" : "View guided repairs", "shield", () => show("repairs"));
+}
 function overview(t) {
   const latest = state.reports[0];
   const rows = findings(latest);
   const labels = dashboardMessages[preferences.language];
   const attention = state.recovery && (state.recovery.can_repair || ["corrupt", "unrecoverable"].includes(state.recovery.state));
   const welcome = el("span", { id: "dashboard-welcome" }, welcomeText());
-  const header = heading(t.dashboardTitle, welcome, scanButton(t));
+  const header = heading(t.dashboardTitle, welcome, el("div", { className: "scan-actions" }, repairAction(latest), scanButton(t)));
   header.classList.add("dashboard-heading");
   return [
     header,
@@ -386,7 +394,7 @@ function overview(t) {
 function diagnostics(t) {
   const report = state.reports[0];
   return [
-    heading(t.diagnostics, t.diagnosticsSubtitle, scanButton(t)),
+    heading(t.diagnostics, t.diagnosticsSubtitle, el("div", { className: "scan-actions" }, repairAction(report), scanButton(t))),
     report ? reportSummary(t, report) : null,
     report ? diagnosticDetails(report, t, preferences.language)
       : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))

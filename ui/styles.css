@@ -557,3 +557,4 @@ input[type="checkbox"] { width: 18px; height: 18px; margin-right: 2px; flex: non
   .brand { margin-bottom: 12px; }
   .workspace-nav { margin-top: 14px; }
 }
+.scan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
