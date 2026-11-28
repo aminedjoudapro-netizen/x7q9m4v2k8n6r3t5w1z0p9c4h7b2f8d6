@@ -59,6 +59,10 @@ def validate(contract, value):
         )
         if observed != expected:
             raise ValidationError("DNS outcome must match the reported measurements")
+    if contract == "optimizationSnapshot":
+        amounts = [row["working_set_bytes"] for row in value["top"]]
+        if len(amounts) != min(5, value["readable"]) or amounts != sorted(amounts, reverse=True):
+            raise ValidationError("Process snapshot must rank the top readable working sets")
 
 
 class ContractTests(unittest.TestCase):
@@ -126,7 +130,14 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validate(contract, dict(original, edition="Free"))
         validate(contract, dict(original, edition="Free", features=[]))
-        validate(contract, dict(original, edition="Plus", features=["dns_repair", "performance_sample"]))
+        validate(
+            contract,
+            dict(
+                original,
+                edition="Plus",
+                features=["dns_repair", "performance_sample", "optimization_snapshot"],
+            ),
+        )
 
     def test_sample_bounds_and_unknowns(self):
         contract, original = self.case("sample_with_zero_and_unavailable_gpu")
@@ -179,6 +190,17 @@ class ContractTests(unittest.TestCase):
             with self.subTest(update):
                 with self.assertRaises(ValidationError):
                     validate(contract, dict(result, **update))
+
+    def test_snapshot_requires_consistent_counts_and_ranking(self):
+        contract, snapshot = self.case("optimization_snapshot")
+        validate(contract, dict(snapshot, top=[], readable=0))
+        with self.assertRaises(ValidationError):
+            validate(contract, dict(snapshot, readable=0))
+        with self.assertRaises(ValidationError):
+            validate(contract, dict(snapshot, readable=2))
+        ordered = [{"name": "synthetic-small.exe", "working_set_bytes": 64}, *snapshot["top"]]
+        with self.assertRaises(ValidationError):
+            validate(contract, dict(snapshot, readable=2, top=ordered))
 
 
 if __name__ == "__main__":

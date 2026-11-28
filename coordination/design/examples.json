@@ -74,7 +74,8 @@
         "features": [
           "performance_sample",
           "dns_repair",
-          "advanced_correlation"
+          "advanced_correlation",
+          "optimization_snapshot"
         ]
       }
     },
@@ -131,6 +132,20 @@
         "beforeCount": null,
         "afterCount": null,
         "rollbackAvailable": false
+      }
+    },
+    {
+      "name": "optimization_snapshot",
+      "contract": "optimizationSnapshot",
+      "value": {
+        "top": [
+          {
+            "name": "synthetic-example.exe",
+            "working_set_bytes": 4194304
+          }
+        ],
+        "readable": 1,
+        "unavailable": 1
       }
     }
   ]
