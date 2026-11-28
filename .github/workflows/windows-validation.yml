@@ -1,0 +1,82 @@
+name: Validation Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner Windows standard ou runner dédié autorisé
+        type: choice
+        required: true
+        options:
+          - github-hosted
+          - self-hosted
+        default: github-hosted
+      zero_cost_confirmed:
+        description: Le coût additionnel nul a été vérifié pour cette exécution
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.zero_cost_confirmed && (inputs.runner == 'github-hosted' || inputs.runner == 'self-hosted') }}
+    runs-on: ${{ fromJSON(inputs.runner == 'self-hosted' && '["self-hosted","Windows","X64","systemworks-ci"]' || '["windows-2025"]') }}
+    timeout-minutes: 30
+    concurrency:
+      group: systemworks-windows-validation
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0-x86_64-pc-windows-msvc
+      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Récupérer les sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer Rust MSVC x64
+        run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+
+      - name: Vérifier les dépendances verrouillées
+        id: dependency-audit
+        run: |
+          $archiveName = 'cargo-deny-0.22.2-x86_64-pc-windows-msvc'
+          $archive = Join-Path $env:RUNNER_TEMP "$archiveName.tar.gz"
+          $sha256 = 'da696b3647f5a661d599807cadb13ed120e56fb421ee3ef113082c274194572c'
+          Invoke-WebRequest -Uri "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/$archiveName.tar.gz" -OutFile $archive
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $sha256) {
+            throw 'Empreinte SHA-256 de cargo-deny invalide.'
+          }
+          tar.exe -xzf $archive -C $env:RUNNER_TEMP "$archiveName/cargo-deny.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $cargoDeny = Join-Path $env:RUNNER_TEMP "$archiveName/cargo-deny.exe"
+          & $cargoDeny --locked check --show-stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Tester et compiler avec le SDK Windows
+        if: ${{ success() || (failure() && steps.dependency-audit.outcome == 'failure') }}
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $visualStudio) {
+            throw 'Visual Studio avec les outils MSVC x64 est requis.'
+          }
+          $devShell = Join-Path $visualStudio 'Common7/Tools/Launch-VsDevShell.ps1'
+          & $devShell -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          Get-Command cl.exe, link.exe, rc.exe -ErrorAction Stop
+          Write-Host "Windows SDK $env:WindowsSDKVersion"
+          rustc --version --verbose
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          cargo test --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
