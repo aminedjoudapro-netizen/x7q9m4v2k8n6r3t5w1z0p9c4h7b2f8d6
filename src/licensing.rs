@@ -292,13 +292,29 @@ fn state(device: &str, name: &str, claims: Option<Claims>) -> Result<Value> {
     }))
 }
 
+// Display-only history. Entitlements always come from the signed license.
+fn history(store: &Store<'_>) -> Vec<Value> {
+    let bytes = store.read("activation-history.json", 16_384).ok().flatten();
+    let entries: Vec<Value> = bytes.and_then(|v| serde_json::from_slice(&v).ok()).unwrap_or_default();
+    entries.into_iter().take(32).filter_map(|entry| {
+        let plan = entry["plan"].as_str()?;
+        let end = entry["expires"].as_str()?;
+        (EDITIONS.contains(&plan) && expiry(end).is_ok()).then(|| json!({"plan": plan, "expires": end}))
+    }).collect()
+}
+
+fn with_history(store: &Store<'_>, mut response: Value) -> Value {
+    response["licenseHistory"] = json!(history(store));
+    response
+}
+
 /// Initialise si nécessaire l'identité locale et revalide la preuve de licence.
 pub fn status(dir: &Path) -> Result<Value> {
     let store = Store::open(dir)?;
     let device = store.device()?;
     let name = store.name()?;
     let claims = store.current(&trusted_key()?, &device, OffsetDateTime::now_utc())?;
-    state(&device, &name, claims)
+    Ok(with_history(&store, state(&device, &name, claims)?))
 }
 
 fn activate_with(dir: &Path, text: &str, trusted: &[u8], now: OffsetDateTime) -> Result<Value> {
@@ -308,7 +324,16 @@ fn activate_with(dir: &Path, text: &str, trusted: &[u8], now: OffsetDateTime) ->
     let claims = verify_token(token, trusted, &device, now)?;
     let name = store.name()?;
     store.replace(LICENCE, token.as_bytes())?;
-    state(&device, &name, Some(claims))
+    let response = state(&device, &name, Some(claims))?;
+    let mut entries = history(&store);
+    let item = json!({"plan": response["plan"], "expires": response["expires"]});
+    if entries.first() != Some(&item) {
+        entries.insert(0, item);
+        entries.truncate(32);
+        // Metadata is best-effort after the signed activation commits.
+        let _ = store.replace("activation-history.json", &serde_json::to_vec(&entries).map_err(|_| STORE)?);
+    }
+    Ok(with_history(&store, response))
 }
 
 pub fn activate(dir: &Path, text: &str) -> Result<Value> {
@@ -321,7 +346,7 @@ pub fn rename_device(dir: &Path, name: &str) -> Result<Value> {
     let device = store.device()?;
     let claims = store.current(&trusted_key()?, &device, OffsetDateTime::now_utc())?;
     store.replace(LABEL, name.as_bytes())?;
-    state(&device, name, claims)
+    Ok(with_history(&store, state(&device, name, claims)?))
 }
 
 /// Retire l'activation locale. Le consentement est contrôlé par l'appelant IPC.
@@ -330,7 +355,7 @@ pub fn deactivate(dir: &Path) -> Result<Value> {
     let device = store.device()?;
     let name = store.name()?;
     discard(&store.dir.join(LICENCE))?;
-    state(&device, &name, None)
+    Ok(with_history(&store, state(&device, &name, None)?))
 }
 
 #[cfg(test)]
@@ -423,6 +448,7 @@ mod tests {
         let now = OffsetDateTime::now_utc();
         let activated = activate_with(&dir, &format!("\u{feff}{token}\r\n"), trusted, now).unwrap();
         assert_eq!(activated["plan"], "Advanced");
+        assert_eq!(activated["licenseHistory"], json!([{"plan":"Advanced","expires":"2099-01-01T00:00:00Z"}]));
         assert_eq!(activated["expires"], "2099-01-01T00:00:00Z");
         assert_eq!(activate_with(&dir, "invalid", trusted, now).unwrap_err(), INVALID);
         let store = Store::open(&dir).unwrap();
