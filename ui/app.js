@@ -52,6 +52,14 @@ function copy() {
   return languages[preferences.language];
 }
 
+function reportSnippet(entry, key, fallback = "") {
+  const language = preferences.language;
+  const text = reportText(entry, key, language);
+  const lang = language === "fr" && typeof text === "string" && text && text !== entry.fr?.[key]
+    ? "en" : null;
+  return { text: text || fallback, lang };
+}
+
 function setTheme() {
   const theme = preferences.theme === "system" ? (scheme.matches ? "dark" : "light") : preferences.theme;
   document.documentElement.dataset.theme = theme;
@@ -237,16 +245,18 @@ function heroPanel(t, report) {
 
 function incidentsPanel(t, report) {
   const rows = findings(report);
-  const content = rows.length ? el("ul", { className: "incident-list" }, rows.slice(0, 2).map(entry =>
-    el("li", {},
+  const content = rows.length ? el("ul", { className: "incident-list" }, rows.slice(0, 2).map(entry => {
+    const title = reportSnippet(entry, "title");
+    const recommendation = reportSnippet(entry, "recommendation", t.noRecommendation);
+    return el("li", {},
       el("button", { type: "button", className: "incident-row", onClick: () => showDetail(`finding-${entry.index}`) },
         el("span", { className: `tile-icon ${entry.severity === "info" ? "info-tile" : "warn-tile"}` },
           icon(entry.severity === "info" ? "info" : "warning")),
-        el("span", { className: "incident-text" }, el("strong", {}, reportText(entry, "title", preferences.language)),
-          el("span", {}, reportText(entry, "recommendation", preferences.language) || t.noRecommendation)), icon("chevron", 16)
+        el("span", { className: "incident-text" }, el("strong", { lang: title.lang }, title.text),
+          el("span", { lang: recommendation.lang }, recommendation.text)), icon("chevron", 16)
       )
-    )
-  )) : emptyLine("shield", report ? t.noFindings : t.firstScanFindings);
+    );
+  })) : emptyLine("shield", report ? t.noFindings : t.firstScanFindings);
   return el("section", { className: "card panel dashboard-panel" },
     sectionHead(t.incidents, button(t.diagnosticsLink, "arrow", () => show("diagnostics"), { kind: "link" })),
     content
@@ -400,22 +410,23 @@ function openSearch() {
   const searchInput = el("input", { type: "search", id: "search-query", placeholder: t.searchPlaceholder, "aria-label": t.search, autofocus: true });
   const results = el("div", { className: "search-results" });
   const groups = [
-    [t.searchPages, nav.map(([key, symbol]) => [t[key], symbol, () => show(key)])],
+    [t.searchPages, nav.map(([key, symbol]) => [{ text: t[key] }, symbol, () => show(key)])],
     [t.searchReport, [
-      ...findings(latest).map(entry => [reportText(entry, "title", preferences.language), "warning",
+      ...findings(latest).map(entry => [reportSnippet(entry, "title"), "warning",
         () => showDetail(`finding-${entry.index}`)]),
-      ...checks(latest).map((entry, index) => [reportText(entry, "name", preferences.language), "list",
+      ...checks(latest).map((entry, index) => [reportSnippet(entry, "name"), "list",
         () => showDetail(`check-${index}`)])
     ]]
   ];
   const update = () => {
     const term = normalize(searchInput.value.trim());
     const groupedResults = groups.map(([label, items]) => {
-      const matches = items.filter(([name]) => normalize(name).includes(term));
+      const matches = items.filter(([snippet]) => normalize(snippet.text).includes(term));
       if (!matches.length) return null;
       return el("section", {}, el("h3", {}, label),
-        matches.map(([name, symbol, action]) =>
-          button(name, symbol, () => { searchDialog.close(); action(); }, { kind: "search-result" })));
+        matches.map(([snippet, symbol, action]) =>
+          button(snippet.text, symbol, () => { searchDialog.close(); action(); },
+            { kind: "search-result", lang: snippet.lang })));
     });
     results.replaceChildren(...(groupedResults.some(Boolean) ? groupedResults.filter(Boolean) : [emptyLine("search", t.searchEmpty)]));
   };
