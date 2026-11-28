@@ -2,7 +2,7 @@
 
 [Read the French guide](../fr/README.md)
 
-This guide covers the Windows 0.1 development client. Scans are free and can run offline without an account. The final section describes the Account menu under development.
+This guide covers the Windows 0.1 development client. Scans are free and can run offline without an account. If you use a build from before the Account menu was added, follow the sections on scanning, history and recovery.
 
 ## Run a free scan
 
@@ -39,9 +39,9 @@ When asking for help, share only the necessary details, such as the check name, 
 
 If you have `sw-report.exe`, run `.\sw-report.exe` from PowerShell in the executable’s directory. It prints a JSON report to the terminal. Treat the output as a private report. Manage desktop history in the graphical app. [JSON report interface](../../INTERFACES.md)
 
-## Account menu under development
+## Use the Account menu
 
-These steps describe the Account menu under review and awaiting integration into the Windows client.
+In a build that includes the Account menu, **Guest** or your avatar appears at the bottom of the sidebar. The menu was validated on Windows 10 x64. Windows 11 validation is pending.
 
 - Guest. Open **Guest** at the bottom of the sidebar. Free scans remain available without registration.
 - Local account. Select **Create an account**, then enter a username, display name and password. The profile belongs to the current Windows account and works offline. Use **Sign in** and **Sign out** to start and end the SystemWorks session.

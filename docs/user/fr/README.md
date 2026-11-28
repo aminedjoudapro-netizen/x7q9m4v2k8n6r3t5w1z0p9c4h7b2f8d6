@@ -2,7 +2,7 @@
 
 [Lire le guide en anglais](../en/README.md)
 
-Ce guide couvre le client Windows de développement 0.1. Les analyses sont gratuites et peuvent être lancées hors connexion, sans créer de compte. Le menu Compte est décrit séparément dans la dernière section.
+Ce guide couvre le client Windows de développement 0.1. Les analyses sont gratuites et peuvent être lancées hors connexion, sans créer de compte. Si vous utilisez une version antérieure à l’intégration du menu Compte, suivez les sections sur l’analyse, l’historique et la récupération.
 
 ## Lancer une analyse gratuite
 
@@ -39,12 +39,12 @@ Pour demander de l’aide, transmettez seulement les éléments nécessaires, co
 
 Si vous disposez de `sw-report.exe`, vous pouvez l’ouvrir depuis PowerShell dans le dossier du fichier avec `.\sw-report.exe`. La commande affiche un rapport JSON dans le terminal et celui-ci doit être traité comme un rapport privé. L’historique de l’application reste géré depuis le client graphique. [Interface du rapport JSON](../../INTERFACES.md)
 
-## Menu Compte en cours de développement
+## Utiliser le menu Compte
 
-Ces étapes décrivent la version du menu Compte en cours de revue, qui attend son intégration au client Windows.
+Dans une version qui intègre le menu Compte, **Espace invité** ou votre avatar apparaît au bas de la barre latérale. Le menu a été validé sur Windows 10 x64. La qualification sous Windows 11 reste à faire.
 
 - Invité. Ouvrez **Espace invité** au bas de la barre latérale. Les analyses gratuites restent accessibles sans inscription.
-- Compte local. Choisissez **Créer un compte**, puis renseignez l’identifiant, le nom d’affichage et le mot de passe. Le profil est destiné au compte Windows courant et fonctionne hors ligne. Utilisez **Se connecter** et **Se déconnecter** pour ouvrir et fermer la session SystemWorks.
+- Compte local. Choisissez **Créer un compte**, puis renseignez l’identifiant, le nom d’affichage et le mot de passe. Le profil est créé pour le compte Windows courant et fonctionne hors ligne. Utilisez **Se connecter** et **Se déconnecter** pour ouvrir et fermer la session SystemWorks.
 - Mot de passe. Une fois connecté, ouvrez **Sécurité du compte**, saisissez le mot de passe actuel, puis saisissez et confirmez le nouveau. Sélectionnez **Modifier le mot de passe**. La récupération par courriel est hors du périmètre du compte local.
 - Avatar. Dans **Mon profil**, utilisez **Choisir une image** ou **Retirer la photo**, puis **Enregistrer**. Le menu utilise les initiales lorsque le profil ne possède pas de photo.
 - Licence par appareil. Choisissez **Activer une licence** depuis l’espace invité ou depuis **Abonnement et facturation**. Collez le texte signé fourni pour votre installation ou utilisez **Importer un fichier de licence**, puis sélectionnez **Activer une licence** dans le formulaire. La vérification porte sur la signature, la période de validité et l’identifiant local de l’installation. Pour revenir à l’offre gratuite, connectez-vous, ouvrez **Gestion des appareils**, puis choisissez **Retirer l’activation** et **Confirmer le retrait**.
