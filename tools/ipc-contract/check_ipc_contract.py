@@ -9,6 +9,7 @@ from pathlib import Path
 
 HISTORICAL_COMMANDS = {"scan", "history", "recovery_status", "repair_history"}
 ACCOUNT_COMMAND = "account"
+EDITION_COMMANDS = {"performance_sample", "dns_repair"}
 
 CSP_SOURCES = {
     "default-src": {"'self'"},
@@ -75,31 +76,47 @@ def validate_command_list(path, source, pattern, quoted, expected, errors):
         errors.append(f"{path.name}: expected exactly the documented IPC commands")
 
 
-def validate_account_signature(source, errors):
+def command_parameters(source, command, errors):
     signatures = re.findall(
-        r"^[ \t]*#\[tauri::command\]\s*(?:async\s+)?fn\s+account\s*\(([^)]*)\)",
+        rf"^[ \t]*#\[tauri::command\]\s*(?:async\s+)?fn\s+{command}\s*\(([^)]*)\)",
         source,
         flags=re.MULTILINE,
     )
     if len(signatures) != 1:
-        errors.append("main.rs: expected one Tauri account command")
-        return
-    parameters = [
-        " ".join(part.split())
-        for part in signatures[0].strip().removesuffix(",").split(",")
+        errors.append(f"main.rs: expected one Tauri {command} command")
+        return None
+    raw = signatures[0].strip().removesuffix(",")
+    parameters = [" ".join(part.split()) for part in raw.split(",")] if raw else []
+    handles = [
+        part for part in parameters if re.fullmatch(r"[a-z_][a-z0-9_]*\s*:\s*tauri::AppHandle", part)
     ]
+    if len(handles) > 1:
+        errors.append(f"main.rs: {command} must accept at most one injected AppHandle")
+        return None
+    return [part for part in parameters if part not in handles]
+
+
+def validate_account_signature(source, errors):
+    parameters = command_parameters(source, ACCOUNT_COMMAND, errors)
+    if parameters is None:
+        return
     json_type = r"serde_json::Value"
     if re.search(r"^[ \t]*use\s+serde_json::Value\s*;", source, flags=re.MULTILINE):
         json_type = r"(?:serde_json::)?Value"
-    request = [part for part in parameters if re.fullmatch(rf"request\s*:\s*{json_type}", part)]
-    app_handles = [
-        part for part in parameters if re.fullmatch(r"[a-z_][a-z0-9_]*\s*:\s*tauri::AppHandle", part)
-    ]
-    if len(request) != 1 or len(app_handles) > 1 or len(parameters) != len(request) + len(app_handles):
+    if len(parameters) != 1 or not re.fullmatch(rf"request\s*:\s*{json_type}", parameters[0]):
         errors.append("main.rs: account must accept only a JSON request and an optional AppHandle")
 
 
-def validate(project, require_account=False):
+def validate_edition_signatures(source, errors):
+    sample = command_parameters(source, "performance_sample", errors)
+    if sample:
+        errors.append("main.rs: performance_sample must accept no frontend arguments")
+    repair = command_parameters(source, "dns_repair", errors)
+    if repair is not None and (len(repair) != 1 or not re.fullmatch(r"confirmed\s*:\s*bool", repair[0])):
+        errors.append("main.rs: dns_repair must accept only confirmed: bool and an optional AppHandle")
+
+
+def validate(project, require_account=False, require_editions=False):
     errors = []
     for filename in (
         "tauri.conf.json5",
@@ -116,8 +133,10 @@ def validate(project, require_account=False):
     )
     security = config["app"]["security"]
     commands = HISTORICAL_COMMANDS.copy()
-    if require_account:
+    if require_account or require_editions:
         commands.add(ACCOUNT_COMMAND)
+    if require_editions:
+        commands.update(EDITION_COMMANDS)
     capabilities = security["capabilities"]
     if not isinstance(capabilities, list) or len(capabilities) != 1:
         errors.append("Expected exactly one explicitly configured capability")
@@ -140,6 +159,9 @@ def validate(project, require_account=False):
         else:
             if "allow-account" in declared:
                 commands.add(ACCOUNT_COMMAND)
+            if any(f"allow-{command.replace('_', '-')}" in declared for command in EDITION_COMMANDS):
+                commands.add(ACCOUNT_COMMAND)
+                commands.update(EDITION_COMMANDS)
             permissions = {f"allow-{command.replace('_', '-')}" for command in commands}
             if len(declared) != len(permissions) or set(declared) != permissions:
                 errors.append("Capability must allow exactly the documented IPC commands")
@@ -214,6 +236,8 @@ def validate(project, require_account=False):
     )
     if ACCOUNT_COMMAND in commands:
         validate_account_signature(main_source, errors)
+    if EDITION_COMMANDS <= commands:
+        validate_edition_signatures(main_source, errors)
     return errors
 
 
@@ -225,9 +249,14 @@ def main():
         action="store_true",
         help="Require the account-enabled contract instead of accepting the historical contract",
     )
+    parser.add_argument(
+        "--require-editions",
+        action="store_true",
+        help="Require account and both native edition commands in every IPC declaration",
+    )
     args = parser.parse_args()
     try:
-        errors = validate(args.project, args.require_account)
+        errors = validate(args.project, args.require_account, args.require_editions)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         errors = [f"Unreadable or invalid IPC configuration: {error}"]
     if errors:
