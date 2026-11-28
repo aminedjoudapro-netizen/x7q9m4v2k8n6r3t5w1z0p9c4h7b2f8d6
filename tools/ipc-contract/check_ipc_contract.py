@@ -30,6 +30,14 @@ def unique_keys(pairs):
     return values
 
 
+def security_setting(security, name, alias, default):
+    if name in security and alias in security:
+        raise ValueError(f"Duplicate security setting: {name} and {alias}")
+    if alias in security:
+        return security[alias]
+    return security.get(name, default)
+
+
 def read_csp(policy):
     directives = {}
     for directive in policy.split(";"):
@@ -106,9 +114,16 @@ def validate(project):
     for name in sorted(directives.keys() | CSP_SOURCES.keys()):
         if directives.get(name) != CSP_SOURCES.get(name):
             errors.append(f"Unexpected CSP sources for {name}")
-    if security.get("dangerousDisableAssetCspModification", False) is not False:
+    disable_csp_modification = security_setting(
+        security,
+        "dangerousDisableAssetCspModification",
+        "dangerous-disable-asset-csp-modification",
+        False,
+    )
+    asset_protocol = security_setting(security, "assetProtocol", "asset-protocol", {})
+    if disable_csp_modification is not False:
         errors.append("Tauri asset CSP modification must remain enabled")
-    if security.get("assetProtocol", {}).get("enable", False) is not False:
+    if asset_protocol.get("enable", False) is not False:
         errors.append("The asset protocol must remain disabled")
 
     directory = project / "permissions"

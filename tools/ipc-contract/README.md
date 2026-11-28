@@ -13,6 +13,11 @@ manifeste et le handler Rust, ainsi que la CSP de production. Les tests copient
 les fichiers versionnés dans des répertoires temporaires et modifient uniquement
 ces copies. Un écart renvoie le code 1 et identifie la partie à revoir.
 
+Le protocole d’actifs doit rester désactivé et Tauri doit pouvoir compléter la
+CSP. Pour ces deux options, le contrôle accepte les noms camelCase et leurs
+alias à tirets. Déclarer les deux noms d’une même option est une erreur, même
+si les valeurs sont identiques.
+
 Le garde-fou suit la forme actuelle du projet. Une capability réorganisée, un
 fichier de permission ou une directive CSP supplémentaire peuvent être signalés
 même avec un périmètre équivalent ou plus strict. Les listes Rust sont lues
