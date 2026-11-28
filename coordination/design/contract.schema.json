@@ -1,0 +1,425 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "edition": {
+      "enum": [
+        "Free",
+        "Plus",
+        "Professional"
+      ]
+    },
+    "accountState": {
+      "type": "object",
+      "required": [
+        "plan"
+      ],
+      "dependentRequired": {
+        "edition": [
+          "features"
+        ],
+        "features": [
+          "edition"
+        ]
+      },
+      "properties": {
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "edition": {
+          "$ref": "#/$defs/edition"
+        },
+        "features": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "performance_sample",
+              "dns_repair",
+              "advanced_correlation"
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "edition"
+            ],
+            "properties": {
+              "edition": {
+                "const": "Free"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "features": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "edition"
+            ],
+            "properties": {
+              "edition": {
+                "const": "Plus"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "features": {
+                "maxItems": 2,
+                "minItems": 2,
+                "items": {
+                  "enum": [
+                    "performance_sample",
+                    "dns_repair"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "edition"
+            ],
+            "properties": {
+              "edition": {
+                "const": "Professional"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "features": {
+                "maxItems": 3,
+                "minItems": 3,
+                "items": {
+                  "enum": [
+                    "performance_sample",
+                    "dns_repair",
+                    "advanced_correlation"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "report": {
+      "type": "object",
+      "required": [
+        "timestamp",
+        "hardware",
+        "diagnostics"
+      ],
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hardware": {
+          "type": "object"
+        },
+        "diagnostics": {
+          "type": "object",
+          "required": [
+            "findings",
+            "checks"
+          ],
+          "properties": {
+            "findings": {
+              "type": "array"
+            },
+            "checks": {
+              "type": "array"
+            },
+            "procedures": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/manualProcedure"
+              }
+            }
+          }
+        }
+      }
+    },
+    "manualProcedure": {
+      "type": "object",
+      "required": [
+        "findingId",
+        "procedureId",
+        "mode",
+        "risk",
+        "cause",
+        "confidence",
+        "title",
+        "evidence",
+        "preconditions",
+        "steps",
+        "verification",
+        "fr"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "findingId": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "procedureId": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "mode": {
+          "const": "manual"
+        },
+        "risk": {
+          "const": "low"
+        },
+        "cause": {
+          "const": "undetermined"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low",
+            "unknown"
+          ]
+        },
+        "title": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "evidence": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "preconditions": {
+          "$ref": "#/$defs/steps"
+        },
+        "steps": {
+          "$ref": "#/$defs/steps"
+        },
+        "verification": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "fr": {
+          "type": "object",
+          "required": [
+            "title",
+            "evidence",
+            "preconditions",
+            "steps",
+            "verification"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "evidence": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "preconditions": {
+              "$ref": "#/$defs/steps"
+            },
+            "steps": {
+              "$ref": "#/$defs/steps"
+            },
+            "verification": {
+              "$ref": "#/$defs/nonemptyText"
+            }
+          }
+        }
+      }
+    },
+    "nonemptyText": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/nonemptyText"
+      }
+    },
+    "percentage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "performanceSample": {
+      "type": "object",
+      "required": [
+        "cpu_cores",
+        "gpu_percent",
+        "sample_window_ms"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cpu_cores": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "group",
+                  "index",
+                  "percent"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "group": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "percent": {
+                    "$ref": "#/$defs/percentage"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "gpu_percent": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/percentage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sample_window_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "sample_window_ms": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cpu_cores": {
+            "type": "null"
+          },
+          "gpu_percent": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "dnsRequest": {
+      "type": "object",
+      "required": [
+        "confirmed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "confirmed": {
+          "const": true
+        }
+      }
+    },
+    "dnsResult": {
+      "type": "object",
+      "required": [
+        "id",
+        "state",
+        "beforeCount",
+        "afterCount",
+        "rollbackAvailable",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "dns-client-cache"
+        },
+        "state": {
+          "enum": [
+            "already_clear",
+            "verified",
+            "partial",
+            "failed"
+          ]
+        },
+        "beforeCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "afterCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "rollbackAvailable": {
+          "const": false
+        },
+        "reason": {
+          "enum": [
+            "no_cache_entries",
+            "empty_cache_observed",
+            "cache_entries_observed",
+            "precheck_unavailable",
+            "verification_unavailable",
+            "execution_unconfirmed",
+            "could_not_start",
+            "windows_rejected"
+          ]
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/accountState"
+    },
+    {
+      "$ref": "#/$defs/report"
+    },
+    {
+      "$ref": "#/$defs/performanceSample"
+    },
+    {
+      "$ref": "#/$defs/dnsRequest"
+    },
+    {
+      "$ref": "#/$defs/dnsResult"
+    }
+  ]
+}
