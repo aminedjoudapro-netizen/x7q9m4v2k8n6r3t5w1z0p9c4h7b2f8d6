@@ -313,8 +313,21 @@ pub fn status(dir: &Path) -> Result<Value> {
     let store = Store::open(dir)?;
     let device = store.device()?;
     let name = store.name()?;
-    let claims = store.current(&trusted_key()?, &device, OffsetDateTime::now_utc())?;
-    Ok(with_history(&store, state(&device, &name, claims)?))
+    let trusted = trusted_key()?;
+    let now = OffsetDateTime::now_utc();
+    let bytes = store.read(LICENCE, TOKEN_LIMIT)?;
+    let (claims, lifecycle) = match bytes.as_deref() {
+        None => (None, "missing"),
+        Some(raw) => match std::str::from_utf8(raw).map_err(|_| INVALID.to_owned())
+            .and_then(|text| verify_token(text, &trusted, &device, now)) {
+            Ok(claims) => (Some(claims), "active"),
+            Err(reason) if reason == EXPIRED => (None, "expired"),
+            Err(_) => (None, "invalid"),
+        }
+    };
+    let mut response = with_history(&store, state(&device, &name, claims)?);
+    response["licenseStatus"] = json!(lifecycle);
+    Ok(response)
 }
 
 fn activate_with(dir: &Path, text: &str, trusted: &[u8], now: OffsetDateTime) -> Result<Value> {
