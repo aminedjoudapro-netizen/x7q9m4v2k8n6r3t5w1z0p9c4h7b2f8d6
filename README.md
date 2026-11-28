@@ -24,3 +24,7 @@ makensis packaging/setup.nsi
 Le magasin de rapports du bureau se trouve sous %LOCALAPPDATA%/local.systemworks.desktop/reports. La désinstallation conserve les rapports du compte. L’utilisateur peut les supprimer après sauvegarde si souhaité. Les informations de l’application, y compris son magasin WebView2, sont locales.
 
 Consulter [l’état de validation](STATUS.md), [les tests](TESTING.md), [les évaluations open source](docs/OPEN_SOURCE_EVALUATION.md), [le catalogue de réparation](docs/REPAIR_CATALOG.md) et [la feuille de route](ROADMAP.md).
+
+## Livraison locale sur le Bureau
+
+La commande PowerShell 7 `pwsh -File tools/release-local.ps1` teste, compile et dépose SystemWorks.exe directement sur le Bureau Windows du compte courant. Le script compare les empreintes avant et après remplacement. Si le programme est verrouillé, fermer sa fenêtre et relancer la livraison. Les rapports de l’utilisateur restent dans le profil local.
