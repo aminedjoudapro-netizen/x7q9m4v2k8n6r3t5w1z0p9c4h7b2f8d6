@@ -124,12 +124,12 @@ fn pin_dir(path: &Path) -> Result<File> {
 
 // DPAPI's default scope is the current Windows user. The filesystem ACL can also
 // grant other local identities read access to the user's application data directory.
-enum Protection {
+pub(crate) enum Protection {
     Seal,
     Open,
 }
 
-fn protect(bytes: &mut [u8], operation: Protection) -> Result<Vec<u8>> {
+pub(crate) fn protect(bytes: &mut [u8], operation: Protection) -> Result<Vec<u8>> {
     let input = CRYPT_INTEGER_BLOB {
         cbData: u32::try_from(bytes.len()).map_err(|_| STORE_ERROR)?,
         pbData: bytes.as_mut_ptr(),

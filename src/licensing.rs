@@ -1,5 +1,9 @@
 //! Vérification hors ligne de licences liées à l'identifiant local de l'appareil.
 
+#[path = "licensing/trial.rs"]
+mod trial;
+pub use trial::{owner_trial_message, start_trial};
+
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ring::{
     rand::{SecureRandom, SystemRandom},
@@ -53,6 +57,7 @@ type Result<T> = std::result::Result<T, String>;
 struct Claims {
     plan: &'static str,
     expires: OffsetDateTime,
+    owner: bool,
 }
 
 fn expiry(text: &str) -> Result<OffsetDateTime> {
@@ -75,11 +80,20 @@ fn valid_device(device_id: &str) -> bool {
 /// Prépare exactement les octets que l'outil propriétaire doit signer.
 #[doc(hidden)]
 pub fn signing_message(device_id: &str, plan: &str, expires: &str) -> Result<String> {
-    if !valid_device(device_id) || !EDITIONS.contains(&plan) {
+    edition_message(PREFIX, device_id, plan, expires)
+}
+
+/// Owner simulations are accepted only by a build pinned to a separate owner key.
+pub fn owner_message(device_id: &str, plan: &str, expires: &str) -> Result<String> {
+    edition_message("SWO1", device_id, plan, expires)
+}
+
+fn edition_message(prefix: &str, device_id: &str, plan: &str, expires: &str) -> Result<String> {
+    if !valid_device(device_id) || !(EDITIONS.contains(&plan) || prefix == "SWO1" && plan == "Free") {
         return Err(INVALID.into());
     }
     let expires = expiry(expires)?;
-    if expires <= OffsetDateTime::now_utc() {
+    if prefix == PREFIX && expires <= OffsetDateTime::now_utc() {
         return Err(EXPIRED.into());
     }
     let payload = json!({
@@ -88,15 +102,24 @@ pub fn signing_message(device_id: &str, plan: &str, expires: &str) -> Result<Str
         "expires": canonical_expiry(expires)?,
     });
     let bytes = serde_json::to_vec(&payload).map_err(|_| INVALID)?;
-    Ok(format!("{PREFIX}.{}", URL_SAFE_NO_PAD.encode(bytes)))
+    Ok(format!("{prefix}.{}", URL_SAFE_NO_PAD.encode(bytes)))
 }
 
 fn trusted_key() -> Result<[u8; KEY_LEN]> {
+    decode_key(PUBLIC_KEY)
+}
+
+fn decode_key(key: &str) -> Result<[u8; KEY_LEN]> {
     let mut bytes = [0u8; KEY_LEN];
-    if PUBLIC_KEY.len() == 43 && URL_SAFE_NO_PAD.decode_slice(PUBLIC_KEY, &mut bytes) == Ok(KEY_LEN) {
+    if key.len() == 43 && URL_SAFE_NO_PAD.decode_slice(key, &mut bytes) == Ok(KEY_LEN) {
         return Ok(bytes);
     }
     Err("license-trust-unavailable".into())
+}
+
+fn owner_key() -> Option<[u8; KEY_LEN]> {
+    let owner = decode_key(option_env!("SYSTEMWORKS_OWNER_PUBLIC_KEY_B64")?).ok()?;
+    (owner != trusted_key().ok()?).then_some(owner)
 }
 
 fn normalized_token(text: &str) -> Result<&str> {
@@ -112,21 +135,37 @@ fn verify_token(
     device_id: &str,
     now: OffsetDateTime,
 ) -> Result<Claims> {
+    verify_edition(token, trusted, owner_key().as_ref().map(|k| k.as_slice()), device_id, now)
+}
+
+fn verified_payload(token: &str, prefix: &str, key: &[u8]) -> Result<Value> {
     let token = normalized_token(token)?;
     let (message, proof) = token.rsplit_once('.').ok_or(INVALID)?;
-    let payload = message.strip_prefix("SWL1.").ok_or(INVALID)?;
+    let (domain, payload) = message.split_once('.').ok_or(INVALID)?;
+    if domain != prefix { return Err(INVALID.into()); }
     let mut signature = [0u8; SIGNATURE_LEN];
     if proof.len() != 86
         || URL_SAFE_NO_PAD.decode_slice(proof, &mut signature) != Ok(SIGNATURE_LEN)
     {
         return Err(INVALID.into());
     }
-    UnparsedPublicKey::new(&ED25519, trusted)
+    UnparsedPublicKey::new(&ED25519, key)
         .verify(message.as_bytes(), &signature)
         .map_err(|_| INVALID)?;
 
     let bytes = URL_SAFE_NO_PAD.decode(payload).map_err(|_| INVALID)?;
-    let value: Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
+    serde_json::from_slice(&bytes).map_err(|_| INVALID.into())
+}
+
+fn verify_edition(token: &str, commercial: &[u8], owner_key: Option<&[u8]>, device_id: &str, now: OffsetDateTime) -> Result<Claims> {
+    let token = normalized_token(token)?;
+    let owner = token.starts_with("SWO1.");
+    let value = if owner {
+        let key = owner_key.filter(|key| *key != commercial).ok_or(INVALID)?;
+        verified_payload(token, "SWO1", key)?
+    } else {
+        verified_payload(token, PREFIX, commercial)?
+    };
     if value.as_object().is_none_or(|obj| obj.len() != 3) {
         return Err(INVALID.into());
     }
@@ -135,8 +174,7 @@ fn verify_token(
         .filter(|id| valid_device(id))
         .ok_or(INVALID)?;
     let name = value["plan"].as_str().ok_or(INVALID)?;
-    let plan = EDITIONS
-        .into_iter()
+    let plan = EDITIONS.into_iter().chain(owner.then_some("Free"))
         .find(|edition| *edition == name)
         .ok_or(INVALID)?;
     let expires = expiry(value["expires"].as_str().ok_or(INVALID)?)?;
@@ -146,7 +184,7 @@ fn verify_token(
     if expires <= now {
         return Err(EXPIRED.into());
     }
-    Ok(Claims { plan, expires })
+    Ok(Claims { plan, expires, owner })
 }
 
 fn checked(file: File, directory: bool) -> io::Result<File> {
@@ -279,16 +317,20 @@ fn valid_name(name: &str) -> Result<&str> {
     Ok(name)
 }
 
-fn state(device: &str, name: &str, claims: Option<Claims>) -> Result<Value> {
+fn state(store: &Store, device: &str, name: &str, claims: Option<Claims>, now: OffsetDateTime) -> Result<Value> {
+    let owner = claims.as_ref().is_some_and(|c| c.owner);
     let (plan, expires) = match claims {
         Some(claims) => (claims.plan, Some(canonical_expiry(claims.expires)?)),
         None => ("Free", None),
     };
+    let plan = if plan == "Plus" { "Standard" } else { plan };
     Ok(json!({
         "plan": plan,
         "deviceId": device,
         "expires": expires,
         "devices": [{"id": device, "name": name, "current": true}],
+        "source": if owner { "owner" } else if expires.is_some() { "license" } else { "free" },
+        "trial": trial::status(store, device, plan, now),
     }))
 }
 
@@ -325,7 +367,7 @@ pub fn status(dir: &Path) -> Result<Value> {
             Err(_) => (None, "invalid"),
         }
     };
-    let mut response = with_history(&store, state(&device, &name, claims)?);
+    let mut response = with_history(&store, state(&store, &device, &name, claims, now)?);
     response["licenseStatus"] = json!(lifecycle);
     Ok(response)
 }
@@ -334,10 +376,15 @@ fn activate_with(dir: &Path, text: &str, trusted: &[u8], now: OffsetDateTime) ->
     let token = normalized_token(text)?;
     let store = Store::open(dir)?;
     let device = store.device()?;
+    if token.starts_with("SWOT1.") {
+        trial::install_owner(&store, token, &device, &owner_key().ok_or(INVALID)?)?;
+        let claims = store.current(trusted, &device, now)?;
+        return state(&store, &device, &store.name()?, claims, now);
+    }
     let claims = verify_token(token, trusted, &device, now)?;
     let name = store.name()?;
     store.replace(LICENCE, token.as_bytes())?;
-    let response = state(&device, &name, Some(claims))?;
+    let response = state(&store, &device, &name, Some(claims), now)?;
     let mut entries = history(&store);
     let item = json!({"plan": response["plan"], "expires": response["expires"]});
     if entries.first() != Some(&item) {
@@ -357,9 +404,10 @@ pub fn rename_device(dir: &Path, name: &str) -> Result<Value> {
     let name = valid_name(name)?;
     let store = Store::open(dir)?;
     let device = store.device()?;
-    let claims = store.current(&trusted_key()?, &device, OffsetDateTime::now_utc())?;
+    let now = OffsetDateTime::now_utc();
+    let claims = store.current(&trusted_key()?, &device, now)?;
     store.replace(LABEL, name.as_bytes())?;
-    Ok(with_history(&store, state(&device, name, claims)?))
+    Ok(with_history(&store, state(&store, &device, name, claims, now)?))
 }
 
 /// Retire l'activation locale. Le consentement est contrôlé par l'appelant IPC.
@@ -368,7 +416,8 @@ pub fn deactivate(dir: &Path) -> Result<Value> {
     let device = store.device()?;
     let name = store.name()?;
     discard(&store.dir.join(LICENCE))?;
-    Ok(with_history(&store, state(&device, &name, None)?))
+    discard(&store.dir.join(trial::OWNER_RECEIPT))?;
+    Ok(with_history(&store, state(&store, &device, &name, None, OffsetDateTime::now_utc())?))
 }
 
 #[cfg(test)]
@@ -376,10 +425,10 @@ mod tests {
     use super::*;
     use ring::signature::{Ed25519KeyPair, KeyPair};
 
-    struct Fixture(std::path::PathBuf);
+    pub(super) struct Fixture(pub(super) std::path::PathBuf);
 
     impl Fixture {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             let mut random = [0u8; DEVICE_BYTES];
             SystemRandom::new().fill(&mut random).unwrap();
             let path = std::env::temp_dir().join(format!("sw-licence-{}", URL_SAFE_NO_PAD.encode(random)));
@@ -400,7 +449,7 @@ mod tests {
         format!("{message}.{proof}")
     }
 
-    fn fixture_key() -> Ed25519KeyPair {
+    pub(super) fn fixture_key() -> Ed25519KeyPair {
         let private = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).unwrap();
         Ed25519KeyPair::from_pkcs8(private.as_ref()).unwrap()
     }

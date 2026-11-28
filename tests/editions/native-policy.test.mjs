@@ -13,10 +13,15 @@ const rust = async path => (await read(path)).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*
 test("published native edition catalogue", { skip: historical && process.env.SYSTEMWORKS_REQUIRE_EDITION_CONTRACT !== "1" },
   async () => {
     const editions = JSON.parse(await read("commercial/editions.json"));
-    assert.deepEqual(Object.keys(editions).sort(), ["Free", "Plus", "Professional"]);
-    assert.deepEqual(editions.Free, []);
-    assert.deepEqual([...editions.Plus].sort(), ["dns_repair", "optimization_snapshot", "performance_sample"]);
-    assert.deepEqual([...editions.Professional].sort(), ["advanced_correlation", "dns_repair", "optimization_snapshot", "performance_sample"]);
+    const names = ["Free", "Standard", "Advanced", "Professional", "Business Standard", "Business Premium", "Enterprise"];
+    assert.deepEqual(Object.keys(editions), names);
+    const expected = ["diagnostics.basic", "repairs.guided"];
+    for (const name of names) {
+      if (name === "Standard") expected.push("repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session");
+      if (name === "Advanced") expected.push("monitoring.background");
+      if (name === "Professional") expected.push("diagnostics.advanced");
+      assert.deepEqual([...editions[name]].sort(), [...expected].sort(), name);
+    }
   }
 );
 
@@ -44,23 +49,23 @@ test("native handlers authorize the local signed edition before dispatch", {
   appearsInOrder(entitlements, [
     /fn\s+require\s*\(/,
     /licensing::status\(dir\)\s*\?/,
-    /features\(&state\["plan"\]\)/,
+    /effective_features\(&state\)\.contains\(&feature\)/,
     /edition_required/
   ]);
   appearsInOrder(body(main, "performance_sample"), [
     /device_store\(&app\)\s*\?/,
-    /entitlements::require\(&dir,\s*"performance_sample"\)\s*\?/,
+    /entitlements::require\(&dir,\s*(?:feature|"performance_sample"|"monitoring.session")\)\s*\?/,
     /performance_sample::sample\(\)/
   ]);
   appearsInOrder(body(main, "optimization_snapshot"), [
     /device_store\(&app\)\s*\?/,
-    /entitlements::require\(&dir,\s*"optimization_snapshot"\)\s*\?/,
+    /entitlements::require\(&dir,\s*"optimization(?:_|\.)snapshot"\)\s*\?/,
     /process_pressure::snapshot\(\)/
   ]);
   appearsInOrder(body(main, "dns_repair"), [
     /if\s+!confirmed\s*\{\s*return\s+Err\("dns_confirmation_required"/,
     /device_store\(&app\)\s*\?/,
-    /entitlements::require\(&dir,\s*"dns_repair"\)\s*\?/,
+    /entitlements::require\(&dir,\s*"(?:dns_repair|repairs\.dns)"\)\s*\?/,
     /dns_repair::repair\(confirmed\)/
   ]);
 });
