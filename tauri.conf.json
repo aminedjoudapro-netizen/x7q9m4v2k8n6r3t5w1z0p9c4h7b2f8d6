@@ -33,7 +33,9 @@
             "allow-account",
             "allow-performance-sample",
             "allow-dns-repair",
-            "allow-optimization-snapshot"
+            "allow-optimization-snapshot",
+            "allow-monitoring",
+            "allow-trial"
           ]
         }
       ]

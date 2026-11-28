@@ -1,6 +1,7 @@
 import { centerView } from "./centers.js";
 import { subscriptionsTitle, subscriptionView } from "./subscriptions.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
+import { monitoringPanel } from "./monitoring.js";
 import { createAccountUI } from "./account.js";
 import { gauge, icon } from "./icons.js";
 import { languages } from "./messages.js";
@@ -513,7 +514,8 @@ function settings(t) {
     el("section", { className: "card panel" }, sectionHead(t.appearance, null),
       preferenceRow(t.theme, t.themeDescription, theme),
       preferenceRow(t.interfaceLanguage, null, lang),
-      preferenceRow(t.animations, t.animationDescription, motion))
+      preferenceRow(t.animations, t.animationDescription, motion)),
+    monitoringPanel({ language: preferences.language, invoke, openPlans: () => show("subscriptions") })
   ];
 }
 
