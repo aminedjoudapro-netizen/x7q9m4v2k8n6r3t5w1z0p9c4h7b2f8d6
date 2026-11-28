@@ -31,7 +31,7 @@ Le thème sombre constitue le réglage initial. Le thème clair et l’option Wi
 
 Le regroupement du bilan donne priorité aux constats de gravité avertissement, erreur ou critique et aux contrôles à examiner. Si aucun n’est présent et qu’une vérification est indisponible, partielle ou absente, le bilan indique une couverture partielle. Si toutes les vérifications présentes ont abouti, le statut indique que les contrôles ont pris fin. Les mesures absentes affichent « Indisponible » et les arcs restent neutres.
 
-Les valeurs de mémoire et de stockage proviennent des mêmes couples utilisés/total ou libres/total que les détails. Les unités de taille sont binaires. Le processeur est un instantané. Les valeurs de stockage concernent le volume Windows et l’espace accessible au compte qui exécute l’application. Les détails techniques sont conservés dans la langue fournie par le moteur ou Windows.
+Les valeurs de mémoire et de stockage proviennent des mêmes couples utilisés/total ou libres/total que les détails. Les unités de taille sont binaires. Le processeur est un instantané. Les valeurs de stockage concernent le volume Windows et l’espace accessible au compte qui exécute l’application. Les résultats utilisent la traduction fournie par le moteur lorsqu’elle existe. Les textes natifs et les anciens rapports peuvent conserver leur langue d’origine.
 
 ## Accessibilité et validation
 

@@ -33,6 +33,11 @@ export function checks(report) {
     .filter(check => check && typeof check.name === "string");
 }
 
+export function reportText(entry, key, language) {
+  const localized = language === "fr" ? entry.fr?.[key] : undefined;
+  return typeof localized === "string" && localized ? localized : entry[key];
+}
+
 export function reportState(report) {
   if (!report) return "pending";
   if (findings(report).some(finding => issueSeverities.has(finding.severity)) ||
@@ -135,28 +140,31 @@ export function metricCards(report, t, language) {
   }));
 }
 
-export function diagnosticDetails(report, t) {
+export function diagnosticDetails(report, t, language) {
   const rows = findings(report);
   const checkRows = checks(report);
   const findingPanel = el("section", { className: "card panel" }, sectionHead(t.findingSection, null),
     rows.length ? el("div", { className: "detail-list" }, rows.map(entry => {
       const severity = t[entry.severity] ?? t.unknown;
+      const impact = reportText(entry, "impact", language);
       return el("details", { className: "detail-row", id: `finding-${entry.index}` },
-        el("summary", {}, el("span", { className: "detail-label" }, entry.title),
+        el("summary", {}, el("span", { className: "detail-label" }, reportText(entry, "title", language)),
           badge(severity, tones[entry.severity] ?? "neutral"), icon("chevron", 16)),
         el("dl", { className: "evidence" },
-          el("dt", {}, t.evidence), el("dd", {}, entry.evidence || t.unknown),
+          el("dt", {}, t.evidence), el("dd", {}, reportText(entry, "evidence", language) || t.unknown),
           el("dt", {}, t.confidence), el("dd", {}, t[entry.confidence] ?? t.unknown),
-          el("dt", {}, t.recommendation), el("dd", {}, entry.recommendation || t.noRecommendation)
+          impact ? [el("dt", {}, t.impact), el("dd", {}, impact)] : null,
+          entry.cause === "undetermined" ? [el("dt", {}, t.cause), el("dd", {}, t.undetermined)] : null,
+          el("dt", {}, t.recommendation), el("dd", {}, reportText(entry, "recommendation", language) || t.noRecommendation)
         )
       );
     })) : emptyLine("info", t.noFindings));
   const checkPanel = el("section", { className: "card panel" }, sectionHead(t.checksSection, null),
     checkRows.length ? el("div", { className: "detail-list" }, checkRows.map((entry, index) =>
       el("details", { className: "detail-row", id: `check-${index}` },
-        el("summary", {}, el("span", { className: "detail-label" }, entry.name),
+        el("summary", {}, el("span", { className: "detail-label" }, reportText(entry, "name", language)),
           badge(t[entry.status] ?? t.unknown, tones[entry.status] ?? "neutral"), icon("chevron", 16)),
-        el("p", { className: "evidence" }, entry.detail || t.unknown)
+        el("p", { className: "evidence" }, reportText(entry, "detail", language) || t.unknown)
       ))) : emptyLine("list", t.noChecks));
   return el("div", { className: "section-stack" }, findingPanel, checkPanel,
     el("p", { className: "technical-note" }, icon("info", 16), t.technicalLanguage));
@@ -201,17 +209,17 @@ export function componentDetails(report, t, language) {
 }
 
 export function trendPanel(reports, t, language) {
-  const choices = el("select", { id: "trend-metric" },
-    metrics.map(metric => el("option", { value: metric.id }, t[metric.label])));
-  const label = el("label", { className: "sr-only", for: "trend-metric" }, t.trendSelect);
-  const content = el("div", { className: "trend-content" });
   const recent = reports.slice(0, 20).reverse();
-  const hasTrend = metrics.some(metric =>
+  const firstMetric = metrics.find(metric =>
     recent.filter(report => snapshotValue(report.hardware, metric.id) !== null).length >= 2);
-  if (!hasTrend) {
+  if (!firstMetric) {
     return el("section", { className: "card panel" }, sectionHead(t.trendTitle, null),
       emptyLine("pulse", t.trendEmpty));
   }
+  const choices = el("select", { id: "trend-metric" },
+    metrics.map(metric => el("option", { value: metric.id, selected: metric.id === firstMetric.id }, t[metric.label])));
+  const label = el("label", { className: "sr-only", for: "trend-metric" }, t.trendSelect);
+  const content = el("div", { className: "trend-content" });
 
   function draw() {
     const values = recent.map(report => snapshotValue(report.hardware, choices.value));
@@ -258,10 +266,10 @@ export function trendPanel(reports, t, language) {
     };
     slider.addEventListener("input", showPoint);
     showPoint();
-    content.replaceChildren(el("div", { className: "chart" },
-      el("div", { className: "chart-labels", "aria-hidden": "true" }, "100%", "50%", "0%")
-    ), el("div", { className: "chart-controls" }, slider, current));
-    content.firstElementChild.append(art);
+    const chartLabels = el("div", { className: "chart-labels", "aria-hidden": "true" },
+      [100, 50, 0].map(value => el("span", {}, percentText(value, language))));
+    content.replaceChildren(el("div", { className: "chart" }, chartLabels, art),
+      el("div", { className: "chart-controls" }, slider, current));
   }
 
   choices.addEventListener("change", draw);

@@ -3,7 +3,7 @@ import { icon, scopeArtwork } from "./icons.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
-  metricCards, reportBadge, reportRows, reportState, trendPanel
+  metricCards, reportBadge, reportRows, reportState, reportText, trendPanel
 } from "./reports.js";
 
 const sidebar = document.querySelector("#sidebar");
@@ -39,7 +39,7 @@ function readPreferences() {
 const preferences = readPreferences();
 const state = {
   route: "overview", reports: [], report: null, recovery: null,
-  activity: "initialize", error: null, toastTimer: null
+  activity: "initialize", error: null, toastTimer: null, toastKey: null
 };
 
 function invoke(command, args) {
@@ -70,11 +70,21 @@ function changePreference(key, value, focusId) {
 
 function notify(key) {
   clearTimeout(state.toastTimer);
-  const message = copy()[key];
-  status.textContent = message;
-  toast.replaceChildren(icon(key === "preferenceUnavailable" ? "info" : "check"), el("span", {}, message));
+  state.toastKey = key;
+  status.textContent = copy()[key];
   toast.hidden = false;
-  state.toastTimer = setTimeout(() => { toast.hidden = true; }, 4500);
+  syncToast(copy());
+  state.toastTimer = setTimeout(() => {
+    toast.hidden = true;
+    state.toastKey = null;
+  }, 4500);
+}
+
+function syncToast(t) {
+  if (state.toastKey) {
+    const symbol = state.toastKey === "preferenceUnavailable" ? "info" : "check";
+    toast.replaceChildren(icon(symbol), el("span", {}, t[state.toastKey]));
+  }
 }
 
 function errorBanner(t) {
@@ -92,11 +102,12 @@ function errorBanner(t) {
 }
 
 function fail(error, key) {
-  const detail = typeof error === "string" ? error : error?.message;
+  const message = typeof error === "string" ? error : error?.message;
+  const detail = typeof message === "string" ? message.slice(0, 1200) : undefined;
   if (detail === "desktop-runtime") {
     state.error = { key: "disconnected" };
   } else {
-    state.error = { key, detail: detail?.slice(0, 1200) };
+    state.error = { key, detail };
   }
 }
 
@@ -201,7 +212,7 @@ function heroPanel(t, report) {
   const scanInProgress = state.activity === "scan";
   const date = report ? el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, preferences.language)) : t.noSavedScan;
   const metadata = el("div", { className: "hero-facts" },
-    el("span", {}, icon("clock", 16), date),
+    el("span", { title: t.lastScan }, icon("clock", 16), el("span", { className: "sr-only" }, t.lastScan), date),
     report ? el("span", {}, icon("list", 16), checkCount(t, checks(report).length)) : null);
   return el("section", { className: "hero" },
     scopeArtwork(),
@@ -221,8 +232,8 @@ function incidentsPanel(t, report) {
       el("button", { type: "button", className: "incident-row", onClick: () => showDetail(`finding-${entry.index}`) },
         el("span", { className: `tile-icon ${entry.severity === "info" ? "info-tile" : "warn-tile"}` },
           icon(entry.severity === "info" ? "info" : "warning")),
-        el("span", { className: "incident-text" }, el("strong", {}, entry.title),
-          el("span", {}, entry.recommendation || t.noRecommendation)), icon("chevron", 16)
+        el("span", { className: "incident-text" }, el("strong", {}, reportText(entry, "title", preferences.language)),
+          el("span", {}, reportText(entry, "recommendation", preferences.language) || t.noRecommendation)), icon("chevron", 16)
       )
     )
   )) : emptyLine("shield", report ? t.noFindings : t.firstScanFindings);
@@ -256,7 +267,7 @@ function diagnostics(t) {
   return [
     heading(t.diagnostics, t.diagnosticsSubtitle, scanButton(t)),
     report ? reportSummary(t, report) : null,
-    report ? diagnosticDetails(report, t)
+    report ? diagnosticDetails(report, t, preferences.language)
       : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))
   ];
 }
@@ -298,7 +309,7 @@ function reportPage(t) {
     heading(t.reportTitle, t.reportSubtitle, button(t.back, "back", () => show("history"))),
     reportSummary(t, report),
     metricCards(report, t, preferences.language),
-    diagnosticDetails(report, t)
+    diagnosticDetails(report, t, preferences.language)
   ];
 }
 
@@ -354,6 +365,7 @@ function settings(t) {
 
 function render() {
   const t = copy();
+  syncToast(t);
   document.documentElement.lang = preferences.language;
   document.documentElement.dataset.reduceMotion = String(preferences.reduceMotion);
   document.querySelector("#shell").classList.toggle("sidebar-collapsed", preferences.collapsed);
@@ -380,8 +392,10 @@ function openSearch() {
   const groups = [
     [t.searchPages, nav.map(([key, symbol]) => [t[key], symbol, () => show(key)])],
     [t.searchReport, [
-      ...findings(latest).map(entry => [entry.title, "warning", () => showDetail(`finding-${entry.index}`)]),
-      ...checks(latest).map((entry, index) => [entry.name, "list", () => showDetail(`check-${index}`)])
+      ...findings(latest).map(entry => [reportText(entry, "title", preferences.language), "warning",
+        () => showDetail(`finding-${entry.index}`)]),
+      ...checks(latest).map((entry, index) => [reportText(entry, "name", preferences.language), "list",
+        () => showDetail(`check-${index}`)])
     ]]
   ];
   const update = () => {
@@ -456,6 +470,7 @@ async function loadData() {
     if (integrityResult.status === "rejected") throw integrityResult.reason;
     state.recovery = recoveryResult(integrityResult.value);
   } catch (cause) {
+    state.recovery = null;
     error = cause;
   }
   try {
@@ -530,6 +545,11 @@ async function repairHistory() {
       fail(error, "refreshError");
     }
   } catch (error) {
+    try {
+      state.recovery = recoveryResult(await invoke("recovery_status"));
+    } catch {
+      state.recovery = null;
+    }
     fail(error, "repairError");
   } finally {
     state.activity = null;
