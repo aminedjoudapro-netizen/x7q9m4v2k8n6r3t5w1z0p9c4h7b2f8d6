@@ -7,6 +7,7 @@
   <title>SystemWorks</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -20,6 +21,9 @@
   </div>
   <dialog class="dialog search" id="search-dialog"></dialog>
   <dialog class="dialog" id="repair-dialog"></dialog>
+  <div id="account-menu" class="account-menu" popover="manual" role="menu"></div>
+  <dialog class="dialog account-dialog" id="account-dialog"></dialog>
+  <div class="toast account-feedback" id="account-feedback" role="status" hidden></div>
   <div class="sr-only" id="status" role="status" aria-live="polite"></div>
   <div class="toast" id="toast" hidden></div>
   <noscript>SystemWorks requires JavaScript. SystemWorks nécessite JavaScript.</noscript>

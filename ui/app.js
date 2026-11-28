@@ -1,4 +1,5 @@
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
+import { createAccountUI } from "./account.js";
 import { icon, scopeArtwork } from "./icons.js";
 import { languages } from "./messages.js";
 import {
@@ -37,6 +38,13 @@ function readPreferences() {
 }
 
 const preferences = readPreferences();
+const accountUI = createAccountUI({
+  invoke,
+  showSettings: fieldId => {
+    show("settings", null, !fieldId);
+    if (fieldId) document.getElementById(fieldId)?.focus();
+  }
+});
 const state = {
   route: "overview", reports: [], report: null, recovery: null,
   activity: "initialize", error: null, toastTimer: null, toastKey: null
@@ -174,7 +182,8 @@ function sidebarUI(t) {
     el("div", { className: "sidebar-foot" }, makeNav(nav[5]),
       el("div", { className: "local-note", title: t.local },
         icon("shield", 17), el("span", { className: "nav-label" }, t.local)
-      )
+      ),
+      accountUI.render(preferences.language)
     )
   );
 }
@@ -570,13 +579,14 @@ async function repairHistory() {
 
 scheme.addEventListener("change", setTheme);
 document.addEventListener("keydown", event => {
-  if (event.ctrlKey && event.key.toLowerCase() === "k" && !repairDialog.open && !searchDialog.open) {
+  if (event.ctrlKey && event.key.toLowerCase() === "k" && !repairDialog.open && !searchDialog.open && !accountUI.hasOpenDialog()) {
     event.preventDefault();
     openSearch();
   }
 });
 
 render();
+void accountUI.load();
 try {
   await loadData();
 } catch (error) {
