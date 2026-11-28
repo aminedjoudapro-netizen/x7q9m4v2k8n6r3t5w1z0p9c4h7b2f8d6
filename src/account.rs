@@ -44,6 +44,12 @@ const MAX_STORE: usize = 16 * 1024 * 1024;
 const MAX_SEALED: usize = MAX_STORE + 64 * 1024;
 const ACCOUNT_FILE: &str = "accounts.dpapi";
 const MAX_USERS: usize = 32;
+
+/// The versioned public price catalog accompanies account state. It grants no rights.
+pub fn commercial_catalog() -> Value {
+    serde_json::from_str(include_str!("../commercial/plans.json"))
+        .expect("valid SystemWorks price catalog")
+}
 const FAILURE_LIMIT: u8 = 5;
 const DELAY_SECONDS: u64 = 60;
 

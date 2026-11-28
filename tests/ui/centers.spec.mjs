@@ -1,6 +1,6 @@
 import { expect, localizedReport, test } from "./fixtures.mjs";
 
-const features = ["dns_repair", "optimization_snapshot", "performance_sample"];
+const features = ["repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session"];
 const repairReport = {
   ...localizedReport,
   diagnostics: {
@@ -46,7 +46,7 @@ async function start(page, openSystemWorks, access, responses = {}) {
   }, responses);
   await openSystemWorks({
     language: "en", reports: [repairReport], recovery: { state: "healthy", can_repair: false },
-    account: { signedIn: false, plan: access.length ? "Plus" : "Free", features: access }
+    account: { signedIn: false, plan: access.length ? "Standard" : "Free", features: access }
   });
 }
 
