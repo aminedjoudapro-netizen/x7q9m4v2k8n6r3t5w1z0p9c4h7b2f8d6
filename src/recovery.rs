@@ -286,3 +286,15 @@ mod tests {
         assert!(decode(&serde_json::to_vec(&v).unwrap()).is_err());
     }
 }
+#[cfg(test)]
+mod numeric_history {
+    use super::*;
+    #[test]
+    fn sampled_fractions_survive_json_checksum_verification() {
+        for denominator in 13..340 {
+            let row = json!({"timestamp":"2026-11-28T00:00:00Z","hardware":{"cpu_percent":100.0/denominator as f64},"diagnostics":{"checks":[],"findings":[]}});
+            let bytes = encode(&[row.clone()]).unwrap();
+            assert_eq!(decode(&bytes).unwrap(), vec![row]);
+        }
+    }
+}
