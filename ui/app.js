@@ -4,6 +4,8 @@ import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
 import { monitoringPanel } from "./monitoring.js";
 import { createAccountUI } from "./account.js";
 import { gauge, icon, scopeArtwork } from "./icons.js";
+import { mountGraphics } from "./graphics.js";
+import { decorateMetricCards } from "./hardware-art.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
@@ -106,6 +108,7 @@ const state = {
   route: "overview", reports: [], report: null, recovery: null,
   activity: "initialize", error: null, toastTimer: null, toastKey: null
 };
+let hardwareScene = null;
 
 function invoke(command, args) {
   const core = window.__TAURI__?.core;
@@ -384,6 +387,7 @@ function dashboardCards(report, t) {
       target?.focus();
     }, { kind: "link", "aria-label": label + " · " + detailLabel }));
   }
+  decorateMetricCards(cards, report?.hardware, preferences.language);
   return cards;
 }
 
@@ -484,13 +488,15 @@ function reportSummary(t, report) {
 
 function hardware(t) {
   const latest = state.reports[0];
+  const cards = metricCards(latest, t, preferences.language);
+  decorateMetricCards(cards, latest?.hardware, preferences.language);
   return [
     heading(t.hardware, t.hardwareSubtitle, scanButton(t)),
     el("div", { id: "hardware-scene", className: "hardware-stage" }),
     el("section", { className: "resource-section" },
       sectionHead(t.resources, latest
         ? el("time", { className: "section-date", datetime: latest.timestamp }, dateLabel(latest.timestamp, preferences.language)) : null),
-      metricCards(latest, t, preferences.language)),
+      cards),
     componentDetails(latest, t, preferences.language),
     trendPanel(state.reports, t, preferences.language)
   ];
@@ -573,6 +579,8 @@ function settings(t) {
 }
 
 function render() {
+  hardwareScene?.destroy();
+  hardwareScene = null;
   const t = copy();
   syncToast(t);
   document.documentElement.lang = preferences.language;
@@ -588,6 +596,14 @@ function render() {
   page.replaceChildren(...[body[0], errorBanner(t),
     state.activity === "initialize" ? el("p", { className: "notice initial-info", role: "status" }, icon("spin", 17), t.initializing) : null,
     ...body.slice(1)].filter(Boolean));
+  const hardwareStage = page.querySelector("#hardware-scene");
+  if (hardwareStage && preferences.graphicsQuality !== "off") {
+    hardwareScene = mountGraphics(hardwareStage, {
+      quality: preferences.graphicsQuality,
+      data: state.reports[0]?.hardware,
+      language: preferences.language
+    });
+  }
 }
 
 function normalize(text) {

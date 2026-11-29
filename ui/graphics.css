@@ -39,6 +39,7 @@
   content: "";
 }
 .swg-scene[hidden] { display: none !important; }
+.hardware-stage:not(:empty) { border: 0; background: transparent; box-shadow: none; }
 .swg-grid {
   position: absolute;
   inset: 0;
@@ -155,6 +156,22 @@
   transform: translateZ(9px); transition: transform 650ms cubic-bezier(.16,.84,.2,1.12);
 }
 .swg-gpu-caption { position: absolute; bottom: 7px; right: 15px; font-size: 8px; letter-spacing: .18em; color: #a7d6ff; transform: translateZ(12px); }
+.swg-scene[data-gpu-type="integrated"] .swg-gpu,
+.swg-scene[data-gpu-type="generic"] .swg-gpu {
+  left: 282px; top: 159px; width: 94px; height: 84px;
+  border: 2px solid #9bbad7; border-radius: 8px;
+  background: linear-gradient(135deg, #789db7, #314960 54%, #98bed0);
+  box-shadow: 0 7px 0 #182639, 0 12px 23px #010512aa;
+}
+.swg-scene[data-gpu-type="integrated"] .swg-gpu { border-color: #a6d8cc; background: linear-gradient(135deg, #769f9e, #1a535b 55%, #8ec9bf); }
+.swg-scene[data-gpu-type="integrated"] .swg-gpu-shell,
+.swg-scene[data-gpu-type="integrated"] .swg-fan,
+.swg-scene[data-gpu-type="generic"] .swg-gpu-shell,
+.swg-scene[data-gpu-type="generic"] .swg-fan { display: none; }
+.swg-scene[data-gpu-type="integrated"] .swg-gpu-board,
+.swg-scene[data-gpu-type="generic"] .swg-gpu-board { inset: 10px; border: 2px solid #9bd5e1; border-radius: 4px; background: linear-gradient(140deg, #22314a, #0d2435); box-shadow: inset 0 0 19px #71dfee42; }
+.swg-scene[data-gpu-type="integrated"] .swg-gpu-caption,
+.swg-scene[data-gpu-type="generic"] .swg-gpu-caption { bottom: 31px; right: 23px; color: #b5fff2; font-size: 10px; }
 .swg-fan {
   position: absolute; top: 18px; width: 59px; height: 59px; border: 6px solid #0c111c; border-radius: 50%;
   background: repeating-conic-gradient(from 9deg, #5e7596 0deg 19deg, #1c293b 20deg 43deg, #7b9bbb 44deg 48deg);
@@ -180,6 +197,12 @@
 .swg-ssd-board { position: absolute; inset: 2px; border: 1px solid #44bfe3; border-radius: 4px; background: linear-gradient(90deg, #0a3f62, #163452); }
 .swg-ssd-chip { position: absolute; left: 18px; top: 8px; width: 29px; height: 22px; border: 2px solid #83b7cc; background: #11182b; transform: translateZ(5px); }
 .swg-ssd-label { position: absolute; top: 10px; right: 17px; font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #a8edfa; transform: translateZ(5px); }
+.swg-scene[data-storage-type="generic"] .swg-ssd { width: 132px; height: 55px; top: 225px; border-radius: 8px; }
+.swg-scene[data-storage-type="generic"] .swg-ssd-board { border-radius: 7px; background: linear-gradient(145deg, #274563, #172940); }
+.swg-scene[data-storage-type="hdd"] .swg-ssd { width: 95px; height: 88px; top: 198px; left: 56px; border-radius: 11px; }
+.swg-scene[data-storage-type="hdd"] .swg-ssd-board { border-radius: 10px; background: radial-gradient(circle at 48% 49%, #bddef6 0 4px, #42607c 5px 26px, #9eb9ca 27px 30px, #1a2a40 31px); }
+.swg-scene[data-storage-type="hdd"] .swg-ssd-chip { display: none; }
+.swg-scene[data-storage-type="hdd"] .swg-ssd-label { top: 62px; right: 11px; }
 .swg-ssd::before { position: absolute; left: -8px; top: 10px; width: 11px; height: 17px; background: #bd9c58; border-radius: 2px; content: ""; }
 
 .swg-cooler { left: 77px; top: 35px; width: 99px; height: 78px; --swg-depth: 80px; border-radius: 12px; background: #18273a; box-shadow: 0 14px 0 #091421, 0 20px 18px #030612a3; }

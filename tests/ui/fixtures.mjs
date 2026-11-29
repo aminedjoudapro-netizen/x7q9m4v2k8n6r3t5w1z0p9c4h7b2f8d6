@@ -8,11 +8,14 @@ const resources = new Map([
   ["/", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
   ["/redesign.css", ["redesign.css", "text/css"]],
+  ["/experience.css", ["experience.css", "text/css"]],
+  ["/graphics.css", ["graphics.css", "text/css"]],
+  ["/hardware-art.css", ["hardware-art.css", "text/css"]],
   ["/centers.css", ["centers.css", "text/css"]],
   ["/subscriptions.css", ["subscriptions.css", "text/css"]],
   ["/account.css", ["account.css", "text/css"]],
   ["/logo.svg", ["logo.svg", "image/svg+xml"]],
-  ...["cleanup", "gaming-history", "service-repair", "monitoring", "centers", "subscriptions", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide"]
+  ...["cleanup", "gaming-history", "service-repair", "monitoring", "centers", "subscriptions", "app", "elements", "icons", "messages", "reports", "account", "account-messages", "account-photo", "lucide", "graphics", "hardware-art"]
     .map(name => [`/${name}.js`, [`${name}.js`, "text/javascript"]])
 ]);
 
