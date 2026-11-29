@@ -1,0 +1,225 @@
+/* SystemWorks hardware anatomy: authored CSS geometry, no raster assets. */
+.swg-scene {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  min-height: 350px;
+  overflow: hidden;
+  border: 1px solid #b37cea80;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse 58% 86% at 70% 42%, #7e35d255, transparent 76%),
+    radial-gradient(ellipse 52% 54% at 15% 90%, #236ab550, transparent 82%),
+    linear-gradient(131deg, #150d32, #281044 52%, #100e2d);
+  box-shadow: inset 0 1px 0 #ffffff36, 0 20px 58px #08031c50;
+  color: #f9f4ff;
+  container-type: inline-size;
+  --swg-rotate-x: 0deg;
+  --swg-rotate-y: 0deg;
+  --swg-light-x: 70%;
+  --swg-light-y: 30%;
+}
+.swg-scene::before {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background: radial-gradient(ellipse 65% 95% at var(--swg-light-x) var(--swg-light-y), #ffffff12, transparent 70%);
+  pointer-events: none;
+  content: "";
+}
+.swg-scene::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(118deg, #ffffff10 0%, transparent 27% 75%, #8bafff0c 100%);
+  box-shadow: inset 0 0 0 1px #ffffff12, inset 0 -1px 0 #8c9bff4a;
+  pointer-events: none;
+  content: "";
+}
+.swg-scene[hidden] { display: none !important; }
+.swg-grid {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#ba8dff14 1px, transparent 1px) 0 0 / 31px 31px,
+    linear-gradient(90deg, #ba8dff14 1px, transparent 1px) 0 0 / 31px 31px;
+  mask-image: radial-gradient(ellipse 75% 83% at 60% 45%, #000 11%, transparent 89%);
+  opacity: .65;
+}
+.swg-aura { position: absolute; border-radius: 50%; filter: blur(21px); pointer-events: none; }
+.swg-aura-one { width: 350px; height: 350px; top: -170px; right: 16%; background: #9228bf57; }
+.swg-aura-two { width: 300px; height: 260px; right: 7%; bottom: -125px; background: #1788c95c; }
+.swg-scene[data-quality="high"] .swg-aura-one { animation: swg-breathe 8s ease-in-out infinite alternate; }
+.swg-scene[data-quality="high"] .swg-aura-two { animation: swg-breathe 11s ease-in-out infinite alternate-reverse; }
+@keyframes swg-breathe { from { transform: translate(-8px, 6px) scale(.92); opacity: .65; } to { transform: translate(14px, -11px) scale(1.16); opacity: 1; } }
+
+.swg-rig {
+  position: absolute;
+  top: 43%;
+  left: 57%;
+  width: 500px;
+  height: 300px;
+  transform-style: preserve-3d;
+  transform: translate(-50%, -50%) perspective(900px) rotateX(calc(51deg + var(--swg-rotate-x))) rotateY(calc(-14deg + var(--swg-rotate-y))) rotateZ(-24deg) scale(.88);
+  transition: transform 360ms cubic-bezier(.2,.8,.2,1);
+}
+.swg-board {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(0);
+  border: 2px solid #6dd3ee8c;
+  border-radius: 18px;
+  background:
+    linear-gradient(0deg, #2bbcc931 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, #2bbcc931 1px, transparent 1px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 36% 40%, #2c7ba37d, transparent 70%),
+    linear-gradient(140deg, #0e2c46, #11243c 62%, #0d1b34);
+  box-shadow: inset 0 0 0 8px #071e35, inset 0 0 0 10px #6fe6e552,
+    inset 0 0 55px #29cfdb27, 0 14px 0 #071321, 0 20px 28px #0305129c,
+    0 0 55px #46aaff3b;
+}
+.swg-board::before {
+  position: absolute;
+  inset: 25px;
+  border: 1px solid #6cd7e837;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 18px, #67d9e62a 19px 20px, transparent 21px 36px),
+    repeating-linear-gradient(0deg, transparent 0 32px, #67d9e629 33px 34px, transparent 35px 66px);
+  content: "";
+}
+.swg-board-circuit {
+  position: absolute;
+  inset: 22px;
+  border: 2px solid #40dce536;
+  border-radius: 8px;
+  background:
+    linear-gradient(128deg, transparent 0 28%, #46e4ea60 28.4% 28.8%, transparent 29.2% 58%, #46e4ea56 58.4% 58.8%, transparent 59.2%),
+    linear-gradient(48deg, transparent 0 34%, #46e4ea5e 34.3% 34.8%, transparent 35.1% 71%, #46e4ea60 71.4% 72%, transparent 72.3%);
+}
+.swg-board-logo { position: absolute; left: 25px; top: 24px; font-size: 17px; font-weight: 800; letter-spacing: -.08em; color: #71def4b5; }
+.swg-board-ports {
+  position: absolute; right: -8px; top: 39px; width: 14px; height: 185px;
+  border-radius: 4px; border: 2px solid #90dfe8a6;
+  background: repeating-linear-gradient(0deg, #08192c 0 14px, #3cd1e5 15px 18px, #08192c 20px 29px);
+  box-shadow: 4px 3px 0 #060e1d;
+}
+
+.swg-component {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transform: translate3d(0, 0, var(--swg-depth, 20px));
+  transition: transform 650ms cubic-bezier(.16,.84,.2,1.12), filter 350ms ease;
+  outline: none;
+}
+.swg-component:focus-visible { outline: 3px solid #f7aaff; outline-offset: 6px; }
+.swg-component:hover, .swg-component:focus-visible { filter: brightness(1.18) drop-shadow(0 0 20px #a76cff72); }
+.swg-component::after {
+  position: absolute; inset: 0; border: 1px solid #ffffff47; border-radius: inherit; pointer-events: none; content: "";
+}
+.swg-scene.swg-open .swg-cpu { transform: translate3d(-12px, -18px, 77px) rotateZ(-6deg); }
+.swg-scene.swg-open .swg-gpu { transform: translate3d(25px, 18px, 86px) rotateZ(5deg); }
+.swg-scene.swg-open .swg-ram-one { transform: translate3d(1px, -20px, 95px); }
+.swg-scene.swg-open .swg-ram-two { transform: translate3d(15px, -26px, 79px); }
+.swg-scene.swg-open .swg-ssd { transform: translate3d(-20px, 13px, 64px); }
+.swg-scene.swg-open .swg-cooler { transform: translate3d(-40px, -34px, 130px) rotateZ(-18deg); }
+.swg-scene.swg-open .swg-component:hover,
+.swg-scene.swg-open .swg-component:focus-visible { transform: translate3d(0, -15px, 155px) scale(1.05); z-index: 5; }
+
+.swg-cpu { left: 99px; top: 102px; width: 104px; height: 104px; --swg-depth: 39px; background: #596477; box-shadow: 0 7px 0 #151c2c, 0 12px 22px #010512a6; }
+.swg-chip-base { position: absolute; inset: -8px; border: 6px dotted #d3bc80; border-radius: 12px; background: #0c2431; transform: translateZ(-8px); }
+.swg-chip-die { position: absolute; inset: 19px; border-radius: 4px; background: #ad72d6; box-shadow: 0 0 23px #c77bfc; transform: translateZ(6px); }
+.swg-chip-lid {
+  position: absolute; inset: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid #ebf4ff; border-radius: 6px; color: #253443; font-size: 23px; font-weight: 800; letter-spacing: .1em;
+  background: linear-gradient(142deg, #f2faff, #9cbbce 26%, #dce9ee 48%, #6e91a9 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -5px 8px #334b5b50, 0 6px 0 #566b80;
+  transform: translateZ(15px); transition: transform 650ms cubic-bezier(.16,.84,.2,1.12);
+}
+.swg-chip-line { display: block; width: 49px; height: 3px; border-radius: 3px; background: #2574a5; }
+.swg-scene.swg-open .swg-chip-lid { transform: translate3d(9px, -9px, 40px); }
+
+.swg-gpu { left: 230px; top: 157px; width: 213px; height: 95px; --swg-depth: 55px; border-radius: 11px; background: #111b2a; box-shadow: 0 13px 0 #090f1d, 0 19px 25px #010512a6; }
+.swg-gpu-board { position: absolute; inset: -4px; border: 3px solid #58b4bb; border-radius: 11px; background: #0a3541; transform: translateZ(-10px); }
+.swg-gpu-shell {
+  position: absolute; inset: 5px; border: 2px solid #7689ae; border-radius: 9px;
+  background: repeating-linear-gradient(90deg, #101824 0 6px, #243248 7px 9px, #131d2b 10px 15px);
+  box-shadow: inset 0 0 18px #5896da57, inset 0 1px 0 #e1e6ff7a, 0 3px 0 #414961;
+  transform: translateZ(9px); transition: transform 650ms cubic-bezier(.16,.84,.2,1.12);
+}
+.swg-gpu-caption { position: absolute; bottom: 7px; right: 15px; font-size: 8px; letter-spacing: .18em; color: #a7d6ff; transform: translateZ(12px); }
+.swg-fan {
+  position: absolute; top: 18px; width: 59px; height: 59px; border: 6px solid #0c111c; border-radius: 50%;
+  background: repeating-conic-gradient(from 9deg, #5e7596 0deg 19deg, #1c293b 20deg 43deg, #7b9bbb 44deg 48deg);
+  box-shadow: 0 0 0 2px #7995b7, 0 0 16px #65bce84d, inset 0 0 9px #05070e;
+  transform: translateZ(17px);
+}
+.swg-fan::after { position: absolute; inset: 18px; border: 2px solid #9acbdf; border-radius: 50%; background: #142e46; content: ""; }
+.swg-fan-one { left: 27px; }
+.swg-fan-two { right: 26px; }
+.swg-scene[data-quality="high"] .swg-fan { animation: swg-fan-rotate 5.2s linear infinite; }
+@keyframes swg-fan-rotate { to { rotate: 360deg; } }
+.swg-scene.swg-open .swg-gpu-shell { transform: translate3d(8px, -8px, 31px); }
+
+.swg-ram { left: 245px; width: 181px; height: 30px; --swg-depth: 38px; border-radius: 4px; background: #101e2a; box-shadow: 0 5px 0 #647050, 0 8px 13px #010511a8; }
+.swg-ram-one { top: 50px; }
+.swg-ram-two { top: 96px; }
+.swg-ram-board { position: absolute; inset: 0; border: 1px solid #73d3c3; border-radius: 4px; background: linear-gradient(100deg, #0a3d42, #185460, #0c3440); }
+.swg-ram-chips { position: absolute; inset: 4px 10px; background: repeating-linear-gradient(90deg, #071320 0 18px, #40899a 19px 20px, #071320 21px 28px); border-radius: 2px; transform: translateZ(6px); }
+.swg-ram-label { position: absolute; right: 13px; top: 10px; font-size: 7px; letter-spacing: .13em; color: #b3f8e7; transform: translateZ(8px); }
+.swg-ram::before { position: absolute; left: 5px; right: 5px; bottom: -5px; height: 4px; background: repeating-linear-gradient(90deg, #a8b56a 0 4px, transparent 5px 8px); content: ""; }
+
+.swg-ssd { left: 44px; top: 237px; width: 148px; height: 38px; --swg-depth: 23px; background: #101b2a; box-shadow: 0 6px 0 #092137, 0 10px 16px #010512a6; }
+.swg-ssd-board { position: absolute; inset: 2px; border: 1px solid #44bfe3; border-radius: 4px; background: linear-gradient(90deg, #0a3f62, #163452); }
+.swg-ssd-chip { position: absolute; left: 18px; top: 8px; width: 29px; height: 22px; border: 2px solid #83b7cc; background: #11182b; transform: translateZ(5px); }
+.swg-ssd-label { position: absolute; top: 10px; right: 17px; font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #a8edfa; transform: translateZ(5px); }
+.swg-ssd::before { position: absolute; left: -8px; top: 10px; width: 11px; height: 17px; background: #bd9c58; border-radius: 2px; content: ""; }
+
+.swg-cooler { left: 77px; top: 35px; width: 99px; height: 78px; --swg-depth: 80px; border-radius: 12px; background: #18273a; box-shadow: 0 14px 0 #091421, 0 20px 18px #030612a3; }
+.swg-cooler-fin { position: absolute; inset: 2px; border-radius: 10px; border: 2px solid #83a9d1; background: repeating-linear-gradient(0deg, #3c576e 0 3px, #111e30 4px 9px); }
+.swg-cooler-fan { position: absolute; top: 9px; left: 21px; width: 59px; height: 59px; border: 5px solid #c4e3e6; border-radius: 50%; background: repeating-conic-gradient(#93d8e8 0 25deg, #355a70 26deg 55deg, #b6e0e8 56deg 62deg); box-shadow: 0 0 12px #9fd3ff8a; transform: translateZ(15px); }
+.swg-cooler-hub { position: absolute; top: 35px; left: 47px; width: 9px; height: 9px; border-radius: 50%; background: #163448; box-shadow: 0 0 0 2px #cce8f0; transform: translateZ(18px); }
+.swg-scene[data-quality="high"] .swg-cooler-fan { animation: swg-fan-rotate 7s linear infinite reverse; }
+
+.swg-signal { position: absolute; z-index: -1; left: 8px; width: 81%; height: 1px; background: linear-gradient(90deg, transparent, #65e5f5, transparent); box-shadow: 0 0 13px #64cfff; opacity: .55; pointer-events: none; }
+.swg-signal-one { top: 124px; transform: translateZ(2px) rotateZ(10deg); }
+.swg-signal-two { top: 223px; transform: translateZ(2px) rotateZ(-9deg); }
+.swg-scene[data-quality="high"] .swg-signal { animation: swg-signal 3.8s ease-in-out infinite alternate; }
+@keyframes swg-signal { to { opacity: .9; filter: hue-rotate(55deg); } }
+
+.swg-overlay { position: absolute; z-index: 4; left: 29px; bottom: 24px; display: grid; gap: 3px; max-width: min(43%, 270px); pointer-events: none; text-shadow: 0 1px 10px #000b; }
+.swg-overlay-index { color: #88d9eb; font-size: 10px; letter-spacing: .2em; font-weight: 700; }
+.swg-overlay-title { font-size: clamp(20px, 2.5vw, 32px); font-weight: 720; line-height: 1.06; letter-spacing: -.045em; }
+.swg-overlay-detail { color: #d0bddf; font-size: 12px; overflow-wrap: anywhere; }
+.swg-corner { position: absolute; z-index: 4; width: 23px; height: 23px; border-color: #8be5ef7d; pointer-events: none; }
+.swg-corner-tl { top: 17px; left: 17px; border-top: 1px solid; border-left: 1px solid; border-radius: 3px 0 0; }
+.swg-corner-br { bottom: 17px; right: 17px; border-bottom: 1px solid; border-right: 1px solid; border-radius: 0 0 3px; }
+
+.swg-scene[data-quality="low"] .swg-aura, .swg-scene[data-quality="low"] .swg-signal { animation: none !important; }
+.swg-scene[data-quality="low"] .swg-component, .swg-scene[data-quality="low"] .swg-chip-lid, .swg-scene[data-quality="low"] .swg-gpu-shell { transition-duration: .01ms; }
+.swg-scene[data-quality="low"] .swg-fan, .swg-scene[data-quality="low"] .swg-cooler-fan { animation: none !important; }
+
+@container (max-width: 680px) {
+  .swg-rig { left: 61%; transform: translate(-50%, -50%) perspective(900px) rotateX(calc(51deg + var(--swg-rotate-x))) rotateY(calc(-14deg + var(--swg-rotate-y))) rotateZ(-24deg) scale(.69); }
+  .swg-overlay { left: 18px; bottom: 18px; }
+}
+@container (max-width: 480px) {
+  .swg-scene { min-height: 300px; }
+  .swg-rig { left: 64%; top: 42%; transform: translate(-50%, -50%) perspective(900px) rotateX(calc(51deg + var(--swg-rotate-x))) rotateY(calc(-14deg + var(--swg-rotate-y))) rotateZ(-24deg) scale(.55); }
+  .swg-overlay { max-width: 60%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swg-scene *, .swg-scene *::before, .swg-scene *::after { animation: none !important; transition: none !important; }
+}
+@media (forced-colors: active) {
+  .swg-scene { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+  .swg-scene .swg-aura, .swg-scene .swg-grid, .swg-scene .swg-rig { display: none; }
+  .swg-overlay { max-width: 100%; }
+}
