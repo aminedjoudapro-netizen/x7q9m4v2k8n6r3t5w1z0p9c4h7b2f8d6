@@ -202,6 +202,7 @@
 }
 @media (max-width: 1050px) {
   .hva-figure { right: -8px; transform: perspective(430px) rotateX(18deg) rotateY(-17deg) rotateZ(-7deg) scale(.84); transform-origin: right center; }
+  .hva-generic { right: 8px; max-width: 64px; text-align: right; overflow-wrap: normal; }
 }
 @media (forced-colors: active) {
   .hva-stage, .hva-figure { background: Canvas; border-color: CanvasText; filter: none; }
