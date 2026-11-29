@@ -181,7 +181,7 @@ def validate(project, require_account=False, require_editions=False, require_mon
                 commands.add(ACCOUNT_COMMAND)
                 commands.update(EDITION_COMMANDS | MONITORING_COMMANDS)
             if (project / "src/service_repair.rs").is_file():
-                commands.add("service_repair")
+                commands.update({"service_repair","cleanup_staging"})
             permissions = {f"allow-{command.replace('_', '-')}" for command in commands}
             if len(declared) != len(permissions) or set(declared) != permissions:
                 errors.append("Capability must allow exactly the documented IPC commands")

@@ -1,6 +1,8 @@
 //! Read-only manual investigations derived from individual diagnostic findings.
 //! Catalog entries are display data. No command or executable operation is accepted from a report.
 use serde_json::{Value, json};
+#[path = "repair_evidence/extra.rs"]
+mod extra;
 
 type Text = (&'static str, &'static str);
 
@@ -248,14 +250,33 @@ fn guide(id: &str) -> Option<&'static Guide> {
         "services.EventLog" | "services.wuauserv" | "services.BITS" | "services.Dnscache"
         | "services.Dhcp" => Some(&SERVICES),
         "devices.present" => Some(&DEVICES),
-        "network.adapters" => Some(&NETWORK),
+        "network.adapters" | "network.dhcp_failure" => Some(&NETWORK),
         "storage.system_free_space" => Some(&SPACE),
+        "storage.io_retry" | "storage.surprise_removal" => Some(&extra::DISK),
+        "storage.ntfs_structure" | "storage.system_volume_dirty" => Some(&extra::FILESYSTEM),
+        "hardware.whea_uncorrected" => Some(&extra::WHEA),
+        "security.defender_detection" => Some(&extra::SECURITY),
+        "network.dns_timeout" => Some(&extra::DNS),
+        "memory.commit_exhaustion" => Some(&extra::MEMORY),
         _ => None,
     }
 }
 
 fn observed_text(value: &Value) -> Option<&str> {
     value.as_str().filter(|s| !s.trim().is_empty())
+}
+
+fn hypotheses(id: &str) -> &'static [Text] {
+    match id {
+        "events.shutdown" => &[("A forced restart or loss of power", "Un redémarrage forcé ou une coupure d’alimentation")],
+        "storage.io_retry" => &[("A delay in the storage path", "Un délai sur le chemin de stockage")],
+        "storage.surprise_removal" => &[("An intentional unplug or an interruption along the device connection", "Un retrait volontaire ou une interruption de la connexion du périphérique")],
+        "storage.system_volume_dirty" => &[("Outstanding writes or an interrupted shutdown", "Des écritures en attente ou un arrêt interrompu")],
+        "network.dhcp_failure" | "network.adapters" => &[("Address assignment was incomplete while the interface changed networks", "L’attribution d’adresse était incomplète lors d’un changement de réseau")],
+        "network.dns_timeout" => &[("A resolver or its network path was temporarily unavailable", "Un résolveur ou son chemin réseau était temporairement indisponible")],
+        "memory.commit_exhaustion" => &[("Application demand approached the Windows commit limit", "La demande des applications a approché la limite de mémoire engagée de Windows")],
+        _ => &[],
+    }
 }
 
 /// Produces manual investigations in original finding order. Missing or unrecognised
@@ -276,13 +297,23 @@ pub fn catalog(diagnostics: &Value) -> Value {
                 Some(c @ ("high" | "medium" | "low")) => c,
                 _ => "unknown",
             };
+            let classification = match id {
+                "storage.ntfs_structure" | "hardware.whea_uncorrected" => "manual_intervention_required",
+                _ => "investigation_required",
+            };
+            let causes = hypotheses(id);
             entries.push(json!({
                 "findingId": id, "procedureId": rule.id, "mode": "manual",
+                "classification": classification, "executable": false, "estimatedMinutes": null,
+                "rollback": "read_only", "permissions": "Read access to the records named in the prerequisites.",
+                "possibleCauses": causes.iter().map(|s|s.0).collect::<Vec<_>>(),
                 "risk": "low", "cause": "undetermined", "confidence": confidence,
                 "title": rule.title.0, "evidence": evidence,
                 "preconditions": [rule.precondition.0], "steps": rule.steps.map(|s| s.0),
                 "verification": rule.verification.0,
                 "fr": {
+                    "permissions": "Droit de consulter les éléments indiqués dans les préconditions.",
+                    "possibleCauses": causes.iter().map(|s|s.1).collect::<Vec<_>>(),
                     "title": rule.title.1, "evidence": evidence_fr,
                     "preconditions": [rule.precondition.1], "steps": rule.steps.map(|s| s.1),
                     "verification": rule.verification.1
@@ -313,6 +344,9 @@ mod tests {
             "devices.present",
             "network.adapters",
             "storage.system_free_space",
+            "storage.ntfs_structure","storage.io_retry","storage.surprise_removal","storage.system_volume_dirty",
+            "hardware.whea_uncorrected","security.defender_detection","network.dns_timeout",
+            "network.dhcp_failure","memory.commit_exhaustion",
         ];
         let findings: Vec<_> = ids.iter().map(|id| json!({
             "id":id, "evidence":format!("Record for {id}"), "fr":{"evidence":format!("Preuve pour {id}")},
@@ -324,6 +358,13 @@ mod tests {
             let result = &results[i];
             assert_eq!(result["findingId"], *id);
             assert_eq!(result["mode"], "manual");
+            assert_eq!(result["executable"], false);
+            assert_eq!(result["rollback"], "read_only");
+            assert!(result["estimatedMinutes"].is_null());
+            let expected = if matches!(*id,"storage.ntfs_structure" | "hardware.whea_uncorrected") {
+                "manual_intervention_required"
+            } else { "investigation_required" };
+            assert_eq!(result["classification"],expected);
             assert_eq!(result["risk"], "low");
             assert_eq!(result["cause"], "undetermined");
             assert_eq!(result["confidence"], "medium");

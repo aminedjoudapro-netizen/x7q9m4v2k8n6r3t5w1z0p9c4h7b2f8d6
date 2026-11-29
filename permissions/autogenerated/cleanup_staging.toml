@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cleanup-staging"
+description = "Enables the cleanup_staging command without any pre-configured scope."
+commands.allow = ["cleanup_staging"]
+
+[[permission]]
+identifier = "deny-cleanup-staging"
+description = "Denies the cleanup_staging command without any pre-configured scope."
+commands.deny = ["cleanup_staging"]

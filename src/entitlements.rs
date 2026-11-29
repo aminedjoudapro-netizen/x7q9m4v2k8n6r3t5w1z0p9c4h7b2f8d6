@@ -31,6 +31,8 @@ pub enum Feature {
     RepairsServices,
     #[serde(rename = "optimization.snapshot")]
     OptimizationSnapshot,
+    #[serde(rename = "optimization.cleanup")]
+    OptimizationCleanup,
     #[serde(rename = "monitoring.session")]
     MonitoringSession,
     #[serde(rename = "gaming.session")]

@@ -1,3 +1,4 @@
+mod cleanup;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -204,9 +205,9 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
-    struct Fixture(PathBuf);
+    pub(super) struct Fixture(pub(super) PathBuf);
     impl Fixture {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             let dir = std::env::temp_dir().join(format!(
                 "sw-test-{}-{}",
                 std::process::id(),
@@ -221,7 +222,7 @@ mod tests {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
-    fn report(n: usize) -> Value {
+    pub(super) fn report(n: usize) -> Value {
         json!({"timestamp":format!("t{n}"),"hardware":{},"diagnostics":{"findings":[],"checks":[]}})
     }
     #[test]

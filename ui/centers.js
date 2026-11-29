@@ -1,3 +1,4 @@
+import {cleanupPanel} from "./cleanup.js";
 import {serviceRepairPanel} from "./service-repair.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
 import { icon, svg } from "./icons.js";
@@ -342,7 +343,7 @@ function optimization(context) {
     }
   }, { kind: "primary" });
   return el("div", { className: "center-stack" },
-    panel(t.memory, el("div", { className: "center-actions" }, request, status), error, details));
+    panel(t.memory, el("div", { className: "center-actions" }, request, status), error, details), cleanupPanel(context));
 }
 
 const SESSION_MS = 30_000;

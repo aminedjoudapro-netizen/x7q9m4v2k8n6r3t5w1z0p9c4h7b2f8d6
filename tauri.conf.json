@@ -34,6 +34,7 @@
             "allow-performance-sample",
             "allow-dns-repair",
             "allow-service-repair",
+            "allow-cleanup-staging",
             "allow-optimization-snapshot",
             "allow-monitoring",
             "allow-trial"

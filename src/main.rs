@@ -123,6 +123,15 @@ async fn performance_sample(app:tauri::AppHandle, scope:Option<String>)->Result<
 }
 
 #[tauri::command]
+async fn cleanup_staging(app:tauri::AppHandle,file:Option<String>,hash:Option<String>,confirmed:Option<bool>)->Result<Value,String>{
+    let device=device_store(&app)?;
+    let storage=data(&app)?;
+    background(move || {
+        systemworks::entitlements::require(&device,"optimization.cleanup")?;
+        with_store(&storage,|store|store.cleanup(file.as_deref(), hash.as_deref().unwrap_or(""), confirmed==Some(true)))
+    }).await
+}
+#[tauri::command]
 async fn service_repair(app:tauri::AppHandle,service:String,exit:u32,confirmed:bool)->Result<Value,String>{
     static SERVICE_GATE: Mutex<()> = Mutex::new(());
     let dir=device_store(&app)?;
@@ -237,6 +246,7 @@ fn main() {
             optimization_snapshot,
             dns_repair,
             service_repair,
+            cleanup_staging,
             account,
             monitoring,
             trial,

@@ -5,6 +5,7 @@ fn main() {
         "performance_sample",
         "dns_repair",
         "service_repair",
+        "cleanup_staging",
         "scan",
         "history",
         "recovery_status",

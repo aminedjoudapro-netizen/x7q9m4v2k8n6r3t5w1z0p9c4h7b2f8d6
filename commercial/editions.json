@@ -21,7 +21,8 @@
     "gaming.session",
     "monitoring.background",
     "diagnostics.deep",
-    "repairs.services"
+    "repairs.services",
+    "optimization.cleanup"
   ],
   "Professional": [
     "diagnostics.basic",
@@ -33,7 +34,8 @@
     "monitoring.background",
     "diagnostics.advanced",
     "diagnostics.deep",
-    "repairs.services"
+    "repairs.services",
+    "optimization.cleanup"
   ],
   "Business Standard": [
     "diagnostics.basic",
@@ -45,7 +47,8 @@
     "monitoring.background",
     "diagnostics.advanced",
     "diagnostics.deep",
-    "repairs.services"
+    "repairs.services",
+    "optimization.cleanup"
   ],
   "Business Premium": [
     "diagnostics.basic",
@@ -57,7 +60,8 @@
     "monitoring.background",
     "diagnostics.advanced",
     "diagnostics.deep",
-    "repairs.services"
+    "repairs.services",
+    "optimization.cleanup"
   ],
   "Enterprise": [
     "diagnostics.basic",
@@ -69,6 +73,7 @@
     "monitoring.background",
     "diagnostics.advanced",
     "diagnostics.deep",
-    "repairs.services"
+    "repairs.services",
+    "optimization.cleanup"
   ]
 }
