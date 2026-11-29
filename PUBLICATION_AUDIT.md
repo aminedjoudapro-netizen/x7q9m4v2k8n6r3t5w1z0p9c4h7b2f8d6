@@ -23,3 +23,7 @@ Nom aléatoire appliqué, description et homepage retirées, topics vides, Wiki/
 Il faut préparer un historique expurgé, traiter les références de branches et PR et leurs éventuelles copies conservées par GitHub avant de reconsidérer la publication. Un commit de nettoyage ne retire pas les données des anciens commits. Aucune réécriture forcée des branches partagées n’a été effectuée.
 
 Aucun secret réel exposé n’est confirmé à ce stade. Si un secret est découvert lors de la revue complémentaire, il doit être révoqué et remplacé même après suppression du dépôt. Aucune révocation n’a été effectuée.
+
+## Confirmation du propriétaire
+
+Le propriétaire a confirmé la publication du dépôt et de son historique malgré les métadonnées historiques identifiées. Le dépôt est désormais public, accès anonyme HTTP 200 au dépôt et au fichier HANDOFF.md vérifié. Les courriels historiques restent présents afin de préserver les branches et références. Aucun secret d’authentification réel identifié lors de l’audit par motifs. Les réserves de propriété graphique restent documentées.

@@ -25,3 +25,7 @@ Mission #52 en cours, livraison #54 sur `cloud/52-audit-accueil` depuis `63984f3
 Adresse actuelle https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6. Dépôt privé, accès GitHub autorisé requis. Partir de local/publication-preparation et consulter PUBLICATION_AUDIT.md avant toute publication. Le journal local privé d’audit ne doit jamais être ajouté au dépôt.
 
 Le Bureau possède la qualification MSVC/WebView2, les moteurs natifs d’intervention et la livraison. Le Cloud possède l’interface, ses parcours, l’infrastructure commerciale et les travaux déléguables. Confirmer dans CODEX-COORDINATION les fichiers réservés avant modification. Ne pas lancer une intervention sensible sur le poste réel. La priorité immédiate de diffusion est l’expurgation complète des données personnelles historiques. La refonte UX et les modules manquants sont détaillés dans TASKS.md et CLOUD_BRIEF.md.
+
+## Distribution à 0 €
+
+Dépôt public confirmé par le propriétaire. Lire docs/DISTRIBUTION_ZERO_COST.md. Priorité Cloud : manifeste et génération MSIX, compatibilité Tauri/WebView2, droits natifs et sept offres. Aucun achat ni soumission Store autorisé. Le Bureau qualifie sur Windows/VM les paquets et les moteurs.
