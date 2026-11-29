@@ -17,3 +17,9 @@
 - Valider 1280×720, 1366×768, 1920×1080, 2560×1440 et facteurs 100/125/150 %, clavier, thèmes et langues.
 - Qualifier installateur, mises à jour et retour à la version précédente. Faire valider les interventions sensibles sur VM.
 - Mettre à jour disponibilité, limites, tests et changelog dans chaque PR.
+
+### Suites ouvertes après la tranche #54
+
+- **Bureau, VM jetable.** Exécuter la recette Windows du rapport d’audit sur le SHA soumis à revue et consigner version de Windows, résultat et codes d’erreur.
+- **Cloud, maintenance.** Qualifier la durée de validité des plans de service, le journal persistant des interventions et le comportement si l’appli s’arrête après la demande au SCM. Préparer les scénarios de restauration et de refus avant tout élargissement du catalogue.
+- **Cloud, UX.** Prolonger le parcours simple dans les centres, les paramètres et le compte. La première tranche livre l’accueil et le rail. Gaming reste limité aux observations CPU/GPU disponibles.

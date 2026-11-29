@@ -9,3 +9,7 @@ La dernière version livrée porte le SHA-256 889AABDD3C9550ABE2F6ABE21ABEE621C4
 Les changements suivants sont transmis comme travaux à revoir : niveaux de scan, contrôles Windows supplémentaires, corrélation des arrêts, plan de démarrage des services, suppression de doublons temporaires internes, RAM/réseau enrichis et catégories Particuliers/Entreprises. Le succès de tests existants ne vaut pas qualification de l’ensemble de ces modifications. Examiner TEST_RESULTS.md et chaque diff.
 
 Les autres worktrees locaux peuvent contenir des travaux partiels. Leur statut sera inventorié dans HANDOFF.md. Ne jamais remplacer le binaire du Bureau à partir de cette branche avant validation.
+
+## Première livraison Cloud · #54
+
+La mission #52 a démarré sur `cloud/52-audit-accueil`. Le commit applicatif `8b6eca9` introduit l’accueil Simple / Avancé et les premiers correctifs du relais. La PR #48 est déjà incluse dans #53. Le binaire de référence du Bureau reste celui identifié ci-dessus jusqu’à sa décision de livraison. [Audit et qualification](docs/validation/audit-relais-52.md) · [Résultats Cloud](TEST_RESULTS.md)

@@ -13,7 +13,7 @@
 | 8 | Installation, mises à jour, retour arrière et livraison Windows |
 | 9 | Qualification finale avant commercialisation |
 
-TASKS.md détaille les travaux. PROJECT_STATUS.md indique les capacités actuelles. La phase 0 est préparée, le lancement effectif de la phase 1 exige un environnement Cloud avec accès au dépôt.
+TASKS.md détaille les travaux. PROJECT_STATUS.md indique les capacités actuelles. La première tranche Cloud (#54) couvre l’audit du relais, les premiers correctifs et le nouvel accueil simple/avancé. Les phases de qualification Windows et de développement des centres restent ouvertes.
 
 <details><summary>Plan historique à réconcilier pendant l’audit</summary>
 

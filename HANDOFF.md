@@ -15,3 +15,7 @@ Le Cloud doit signaler les tests qui nécessitent Windows interactif, une VM ou 
 - real-telemetry, commit 3f7b944, 1 chemins modifiés ou non suivis. Vérifier avant récupération.
 - gaming-history, commit 8c9712e, 3 chemins modifiés ou non suivis. Vérifier avant récupération.
 - subscription-polish, commit 43958bf, 0 chemins modifiés ou non suivis. Vérifier avant récupération.
+
+### Retour de la première tranche Cloud
+
+Mission #52 en cours, livraison #54 sur `cloud/52-audit-accueil` depuis `63984f3`. Le rapport donne les écarts de #48 et #53 ainsi que les scénarios à exécuter en VM. La revue croisée demandée porte sur la présentation des preuves, les contrôles incomplets, le consentement, la récupération et le comportement si le tray est indisponible. [Audit](docs/validation/audit-relais-52.md) · [Résultats](TEST_RESULTS.md)
