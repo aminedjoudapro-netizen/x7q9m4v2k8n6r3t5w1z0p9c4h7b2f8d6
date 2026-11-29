@@ -69,7 +69,8 @@ function readPreferences() {
     language: saved.language === "en" ? "en" : "fr",
     theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : "dark",
     collapsed: saved.collapsed === true,
-    reduceMotion: saved.reduceMotion === true
+    reduceMotion: saved.reduceMotion === true,
+    graphicsQuality: ["auto", "high", "low", "off"].includes(saved.graphicsQuality) ? saved.graphicsQuality : "auto"
   };
 }
 
@@ -273,14 +274,10 @@ function sidebarUI(t) {
 
 function toolbarUI(t) {
   const isCollapsed = preferences.collapsed;
-  const location = state.route === "report" ? t.history : t[state.route];
   const toggle = button(isCollapsed ? t.expandSidebar : t.collapseSidebar, "panel", toggleSidebar,
     { kind: "quiet", iconOnly: true, id: "sidebar-toggle", "aria-pressed": isCollapsed ? "true" : "false" });
   toolbar.replaceChildren(
     toggle,
-    el("div", { className: "toolbar-trail" },
-      el("span", {}, "SystemWorks"), icon("chevron", 13), el("strong", {}, location)
-    ),
     el("button", { type: "button", className: "search-trigger", title: "Ctrl+K", "aria-label": t.search,
       "aria-keyshortcuts": "Control+k", onClick: openSearch },
       icon("search", 17), el("span", {}, t.search), el("kbd", { "aria-hidden": "true" }, "Ctrl K")
@@ -489,6 +486,7 @@ function hardware(t) {
   const latest = state.reports[0];
   return [
     heading(t.hardware, t.hardwareSubtitle, scanButton(t)),
+    el("div", { id: "hardware-scene", className: "hardware-stage" }),
     el("section", { className: "resource-section" },
       sectionHead(t.resources, latest
         ? el("time", { className: "section-date", datetime: latest.timestamp }, dateLabel(latest.timestamp, preferences.language)) : null),
@@ -556,6 +554,11 @@ function selectPreference(key, choices) {
 function settings(t) {
   const lang = selectPreference("language", [["fr", "Français"], ["en", "English"]]);
   const theme = selectPreference("theme", [["dark", t.dark], ["light", t.light], ["system", t.system]]);
+  const fr = preferences.language === "fr";
+  const graphics = selectPreference("graphicsQuality", [
+    ["auto", fr ? "Automatique" : "Automatic"], ["high", fr ? "Élevée" : "High"],
+    ["low", fr ? "Économe" : "Low"], ["off", fr ? "Désactivée" : "Off"]
+  ]);
   const motion = el("input", { id: "preference-motion", type: "checkbox", checked: preferences.reduceMotion });
   motion.addEventListener("change", () => changePreference("reduceMotion", motion.checked, motion.id));
   return [
@@ -563,6 +566,7 @@ function settings(t) {
     el("section", { className: "card panel" }, sectionHead(t.appearance, null),
       preferenceRow(t.theme, t.themeDescription, theme),
       preferenceRow(t.interfaceLanguage, null, lang),
+      preferenceRow(fr ? "Qualité graphique" : "Graphics quality", null, graphics),
       preferenceRow(t.animations, t.animationDescription, motion)),
     monitoringPanel({ language: preferences.language, invoke, openPlans: () => show("subscriptions") })
   ];
@@ -573,9 +577,11 @@ function render() {
   syncToast(t);
   document.documentElement.lang = preferences.language;
   document.documentElement.dataset.reduceMotion = String(preferences.reduceMotion);
+  document.documentElement.dataset.graphicsQuality = preferences.graphicsQuality;
   document.querySelector("#shell").classList.toggle("sidebar-collapsed", preferences.collapsed);
   document.querySelector("#skip-link").textContent = t.skip;
   setTheme();
+  page.dataset.route = state.route;
   sidebarUI(t);
   toolbarUI(t);
   const body = views.get(state.route)(t);
