@@ -96,6 +96,11 @@ Section "Uninstall"
   Delete "$INSTDIR\THIRD_PARTY_LICENSES.zip"
   Delete "$INSTDIR\SBOM.cdx.json"
   IfErrors failed
+  ReadRegStr $1 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SystemWorksBackground"
+  StrCmp $1 '"$INSTDIR\SystemWorks.exe" --monitor-at-login' 0 +4
+  ClearErrors
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SystemWorksBackground"
+  IfErrors failed
   Delete "$SMPROGRAMS\SystemWorks.lnk"
   Delete "$INSTDIR\Uninstall.exe"
   IfErrors failed

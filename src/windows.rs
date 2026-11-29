@@ -1,4 +1,6 @@
 //! Local Windows diagnostics. All OS handles request read access only.
+#[path = "windows/deep.rs"]
+mod deep;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, mem::size_of, ptr};
 use windows_sys::Win32::{
@@ -397,14 +399,22 @@ fn report_events(report: &mut Report, rule: &EventRule, sample: EventSample) {
     );
     if review {
         report.finding(rule.id, rule.title, evidence, rule.impact, rule.action);
+        if let Some(finding) = report.findings.last_mut() {
+            finding["observation"] = json!({"log":rule.log, "provider":rule.provider,
+                "eventId":rule.event_id, "windowHours":24, "count":sample.count,
+                "countIsLowerBound":sample.count>=EVENT_CAP,"latestRecordId":sample.latest_record});
+            if matches!(rule.id, "storage.ntfs_structure" | "hardware.whea_uncorrected") {
+                finding["severity"] = json!("critical");
+            }
+        }
     }
 }
 
-fn events(report: &mut Report) {
+fn events(report: &mut Report, rules: &[EventRule]) {
     let path = wide("Event/System/EventRecordID");
     let raw_context = unsafe { EvtCreateRenderContext(1, &path.as_ptr(), EvtRenderContextValues) };
     let context = (raw_context != 0).then(|| EventHandle(raw_context));
-    for rule in EVENTS {
+    for rule in rules {
         match event_sample(rule, context.as_ref()) {
             Ok(sample) => report_events(report, rule, sample),
             Err(code) => report.unavailable(rule.id, rule.title, code),
@@ -691,14 +701,36 @@ fn devices(report: &mut Report) {
     }
 }
 
-pub fn scan() -> Value {
+enum Depth<'a> { Quick, Standard, Deep, Custom(&'a [String]) }
+
+impl Depth<'_> {
+    fn includes(&self, group: &str) -> bool {
+        match self {
+            Self::Quick => matches!(group, "services" | "network"),
+            Self::Standard | Self::Deep => true,
+            Self::Custom(groups) => groups.iter().any(|selected| selected == group),
+        }
+    }
+}
+
+fn inspect(depth: Depth<'_>) -> Value {
     let mut report = Report::default();
-    services(&mut report);
-    events(&mut report);
-    devices(&mut report);
-    network(&mut report);
+    if depth.includes("services") { services(&mut report); }
+    if depth.includes("events") { events(&mut report, EVENTS); }
+    if depth.includes("devices") { devices(&mut report); }
+    if depth.includes("network") { network(&mut report); }
+    events(&mut report, deep::HEALTH_EVENTS);
+    if matches!(depth, Depth::Deep) {
+        events(&mut report, deep::DEEP_EVENTS);
+        deep::filesystem(&mut report);
+    }
     json!({"findings": report.findings, "checks": report.checks})
 }
+
+pub fn scan_quick() -> Value { inspect(Depth::Quick) }
+pub fn scan() -> Value { inspect(Depth::Standard) }
+pub fn scan_deep() -> Value { inspect(Depth::Deep) }
+pub fn scan_custom(groups: &[String]) -> Value { inspect(Depth::Custom(groups)) }
 
 #[cfg(test)]
 mod tests {
@@ -714,7 +746,7 @@ mod tests {
 
     #[test]
     fn evidence_threshold_is_specific_to_the_event() {
-        for rule in EVENTS {
+        for rule in EVENTS.iter().chain(deep::HEALTH_EVENTS).chain(deep::DEEP_EVENTS) {
             let mut report = Report::default();
             report_events(
                 &mut report,
@@ -746,7 +778,7 @@ mod tests {
 
     #[test]
     fn both_languages_keep_event_identifiers_and_the_observed_count() {
-        for rule in EVENTS {
+        for rule in EVENTS.iter().chain(deep::HEALTH_EVENTS).chain(deep::DEEP_EVENTS) {
             let mut report = Report::default();
             report_events(
                 &mut report,

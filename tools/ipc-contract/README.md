@@ -56,3 +56,5 @@ des tests d'intégration Windows, dont la validation du contenu du JSON
 `account`, le traitement local du compte et les refus d’accès. Les signatures
 Rust sont lues statiquement. L’autorisation native et le consentement effectif
 relèvent des tests décrits dans [tests/editions](../../tests/editions/README.md).
+
+Le profil `--require-maintenance` exige les douze commandes du client transmis, y compris les deux actions de maintenance. Il vérifie également les paramètres de `scan`, `service_repair` et `cleanup_staging`. Le mode automatique reconnaît ces groupes dans les permissions déclarées et contrôle leur enregistrement complet. Utiliser le profil strict pour la branche actuelle.

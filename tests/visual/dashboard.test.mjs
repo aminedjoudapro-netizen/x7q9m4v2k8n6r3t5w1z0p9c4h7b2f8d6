@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, realpath } from "node:fs/promises";
+import { mkdir, readFile, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { isAbsolute, relative, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -131,5 +131,52 @@ for (const language of ["fr", "en"]) {
         }
       });
     }
+  }
+}
+
+for (const [width, height] of [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440]]) {
+  for (const scale of [1, 1.25, 1.5]) {
+    test(`home at ${width}×${height}, simulated scale ${scale}`, async () => {
+      const context = await browser.newContext({
+        viewport: { width: Math.floor(width / scale), height: Math.floor(height / scale) },
+        deviceScaleFactor: scale, timezoneId: "UTC", serviceWorkers: "block", reducedMotion: "reduce"
+      });
+      try {
+        const page = await context.newPage();
+        const requests = [];
+        const errors = [];
+        page.on("pageerror", error => errors.push(error.message));
+        await serveBundledAssets(page, requests);
+        const language = scale === 1.25 ? "en" : "fr";
+        const theme = scale === 1.25 ? "light" : "dark";
+        const report = scale === 1 ? null : syntheticReport;
+        await page.addInitScript(installEditionFixture, { language, theme, report });
+        await page.goto(origin);
+        await expect(page.locator(".brief-actions .button").first()).toBeEnabled();
+        await expect(page.locator(".pc-brief")).toBeVisible();
+        const directory = process.env.SYSTEMWORKS_CAPTURE_DIR;
+        for (const mode of ["simple", "advanced"]) {
+          await page.locator("#mode-" + mode).click();
+          await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+          await checkWidth(page);
+          const toolbarFits = await page.locator("#toolbar").evaluate(node => node.scrollWidth <= node.clientWidth);
+          assert.equal(toolbarFits, true, "Toolbar controls must fit the window");
+          const brandFits = await page.locator(".brand-name").evaluate(node =>
+            node.getBoundingClientRect().right <= node.closest(".sidebar").getBoundingClientRect().right);
+          assert.equal(brandFits, true, "Brand must fit the rail");
+          const scan = page.getByRole("button", { name: language === "fr" ? "Lancer une analyse" : "Run a scan", exact: true });
+          await expect(scan).toBeInViewport({ ratio: 1 });
+          if (directory) {
+            await mkdir(directory, { recursive: true });
+            await page.screenshot({ path: resolve(directory, `${mode}-${width}x${height}-${scale}.png`) });
+          }
+        }
+        assert.deepEqual(requests, []);
+        assert.deepEqual(errors, []);
+        assert.deepEqual(await page.evaluate(() => window.editionTest.cspViolations), []);
+      } finally {
+        await context.close();
+      }
+    });
   }
 }

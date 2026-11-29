@@ -10,6 +10,8 @@ from pathlib import Path
 HISTORICAL_COMMANDS = {"scan", "history", "recovery_status", "repair_history"}
 ACCOUNT_COMMAND = "account"
 EDITION_COMMANDS = {"performance_sample", "optimization_snapshot", "dns_repair"}
+MONITORING_COMMANDS = {"monitoring", "trial"}
+MAINTENANCE_COMMANDS = {"service_repair", "cleanup_staging"}
 
 CSP_SOURCES = {
     "default-src": {"'self'"},
@@ -107,16 +109,40 @@ def validate_account_signature(source, errors):
         errors.append("main.rs: account must accept only a JSON request and an optional AppHandle")
 
 
-def validate_edition_signatures(source, errors):
-    for command in ("performance_sample", "optimization_snapshot"):
-        if command_parameters(source, command, errors):
-            errors.append(f"main.rs: {command} must accept no frontend arguments")
+def validate_edition_signatures(source, errors, monitoring):
+    sample = command_parameters(source, "performance_sample", errors)
+    if sample is not None:
+        if monitoring and (len(sample) != 1 or not re.fullmatch(r"scope\s*:\s*Option\s*<\s*String\s*>", sample[0])):
+            errors.append("main.rs: performance_sample must accept only an optional scope string")
+        elif not monitoring and sample:
+            errors.append("main.rs: performance_sample must accept no frontend arguments")
+    if command_parameters(source, "optimization_snapshot", errors):
+        errors.append("main.rs: optimization_snapshot must accept no frontend arguments")
     repair = command_parameters(source, "dns_repair", errors)
     if repair is not None and (len(repair) != 1 or not re.fullmatch(r"confirmed\s*:\s*bool", repair[0])):
         errors.append("main.rs: dns_repair must accept only confirmed: bool and an optional AppHandle")
 
 
-def validate(project, require_account=False, require_editions=False):
+def validate_monitoring_signatures(source, errors):
+    for command, argument_type in (("monitoring", "MonitoringRequest"), ("trial", r"(?:serde_json::)?Value")):
+        arguments = command_parameters(source, command, errors)
+        if arguments is not None and (len(arguments) != 1 or not re.fullmatch(rf"request\s*:\s*{argument_type}", arguments[0])):
+            errors.append(f"main.rs: {command} must accept only its request and an optional AppHandle")
+
+
+def validate_maintenance_signatures(source, errors):
+    signatures = {
+        "scan": ["level:Option<String>", "groups:Option<Vec<String>>"],
+        "service_repair": ["service:String", "exit:u32", "confirmed:bool"],
+        "cleanup_staging": ["file:Option<String>", "hash:Option<String>", "confirmed:Option<bool>"],
+    }
+    for command, expected in signatures.items():
+        arguments = command_parameters(source, command, errors)
+        if arguments is not None and sorted(arg.replace(" ", "") for arg in arguments) != sorted(expected):
+            errors.append(f"main.rs: {command} parameters must match the maintenance contract")
+
+
+def validate(project, require_account=False, require_editions=False, require_monitoring=False, require_maintenance=False):
     errors = []
     for filename in (
         "tauri.conf.json5",
@@ -133,10 +159,15 @@ def validate(project, require_account=False, require_editions=False):
     )
     security = config["app"]["security"]
     commands = HISTORICAL_COMMANDS.copy()
-    if require_account or require_editions:
+    if require_maintenance:
+        commands.update(MAINTENANCE_COMMANDS)
+        require_monitoring = True
+    if require_account or require_editions or require_monitoring:
         commands.add(ACCOUNT_COMMAND)
-    if require_editions:
+    if require_editions or require_monitoring:
         commands.update(EDITION_COMMANDS)
+    if require_monitoring:
+        commands.update(MONITORING_COMMANDS)
     capabilities = security["capabilities"]
     if not isinstance(capabilities, list) or len(capabilities) != 1:
         errors.append("Expected exactly one explicitly configured capability")
@@ -162,6 +193,12 @@ def validate(project, require_account=False, require_editions=False):
             if any(f"allow-{command.replace('_', '-')}" in declared for command in EDITION_COMMANDS):
                 commands.add(ACCOUNT_COMMAND)
                 commands.update(EDITION_COMMANDS)
+            if any(f"allow-{command}" in declared for command in MONITORING_COMMANDS):
+                commands.add(ACCOUNT_COMMAND)
+                commands.update(EDITION_COMMANDS | MONITORING_COMMANDS)
+            if any(f"allow-{command.replace('_', '-')}" in declared for command in MAINTENANCE_COMMANDS):
+                commands.add(ACCOUNT_COMMAND)
+                commands.update(EDITION_COMMANDS | MONITORING_COMMANDS | MAINTENANCE_COMMANDS)
             permissions = {f"allow-{command.replace('_', '-')}" for command in commands}
             if len(declared) != len(permissions) or set(declared) != permissions:
                 errors.append("Capability must allow exactly the documented IPC commands")
@@ -237,7 +274,11 @@ def validate(project, require_account=False, require_editions=False):
     if ACCOUNT_COMMAND in commands:
         validate_account_signature(main_source, errors)
     if EDITION_COMMANDS <= commands:
-        validate_edition_signatures(main_source, errors)
+        validate_edition_signatures(main_source, errors, MONITORING_COMMANDS <= commands)
+    if MONITORING_COMMANDS <= commands:
+        validate_monitoring_signatures(main_source, errors)
+    if MAINTENANCE_COMMANDS <= commands:
+        validate_maintenance_signatures(main_source, errors)
     return errors
 
 
@@ -254,9 +295,17 @@ def main():
         action="store_true",
         help="Require account and all three native edition commands in every IPC declaration",
     )
+    parser.add_argument(
+        "--require-monitoring", action="store_true",
+        help="Require the monitoring, trial and earlier IPC command groups",
+    )
+    parser.add_argument(
+        "--require-maintenance", action="store_true",
+        help="Require all twelve IPC commands and the maintenance signatures",
+    )
     args = parser.parse_args()
     try:
-        errors = validate(args.project, args.require_account, args.require_editions)
+        errors = validate(args.project, args.require_account, args.require_editions, args.require_monitoring, args.require_maintenance)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         errors = [f"Unreadable or invalid IPC configuration: {error}"]
     if errors:

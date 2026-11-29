@@ -1,4 +1,5 @@
 const shapes = {
+  "credit-card": '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M3.5 9.5h17m-13 5h4"/>',
   overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.25"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.25"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.25"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.25"/>',
   diagnostic: '<path d="M8 3.75H5.5a1.75 1.75 0 0 0-1.75 1.75V8m12.5-4.25h2.25A1.75 1.75 0 0 1 20.25 5.5V8M3.75 16v2.5a1.75 1.75 0 0 0 1.75 1.75H8m8.25 0h2.25a1.75 1.75 0 0 0 1.75-1.75V16M6.5 12h3l1.4-2.75 2.2 5.5 1.4-2.75h3"/>',
   hardware: '<rect x="4" y="4.5" width="16" height="12" rx="2"/><path d="m8 20 8 0m-4-3.5V20"/>',

@@ -20,3 +20,9 @@ Les décisions partagées vont dans CODEX-COORDINATION. Les détails d’avancem
 ### Reprise locale de la refonte
 
 Codex Cloud a épuisé son quota. La direction locale reprend les missions 40 à 43 et la revue des contributions 36 à 39 dans `local/redesign-integration`. Les quatre vues utilisent les commandes natives de mesure et de réparation. L’accès gratuit conserve les preuves de diagnostic. La qualification de la purge DNS sur une VM jetable et les essais sur Windows 11 restent ouverts.
+
+## Relais du 29 novembre 2026
+
+Le Cloud redevient responsable du développement principal. PROJECT_STATUS.md et HANDOFF.md font autorité pour ce relais. Mission GitHub 52, branche local/verified-windows-maintenance, PR brouillon 53. La PR 48 reste ouverte. Aucun démarrage Cloud n’a été confirmé.
+
+**Prise en charge confirmée.** La branche `cloud/52-audit-accueil` porte la première tranche #54 de la mission #52. L’audit, les résultats et les cas à vérifier sur Windows sont versionnés. [Rapport de transmission](../docs/validation/audit-relais-52.md) · [Mission](https://github.com/aminedjoudapro-netizen/SystemWorks/issues/52)

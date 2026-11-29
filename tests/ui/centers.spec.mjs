@@ -1,6 +1,6 @@
 import { expect, localizedReport, test } from "./fixtures.mjs";
 
-const features = ["dns_repair", "optimization_snapshot", "performance_sample"];
+const features = ["repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session"];
 const repairReport = {
   ...localizedReport,
   diagnostics: {
@@ -46,8 +46,9 @@ async function start(page, openSystemWorks, access, responses = {}) {
   }, responses);
   await openSystemWorks({
     language: "en", reports: [repairReport], recovery: { state: "healthy", can_repair: false },
-    account: { signedIn: false, plan: access.length ? "Plus" : "Free", features: access }
+    account: { signedIn: false, plan: access.length ? "Standard" : "Free", features: access }
   });
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
 }
 
 function go(page, name) {
@@ -60,7 +61,7 @@ function calls(page, name) {
 
 test("free retains manual evidence while paid actions stay unavailable", async ({ page, openSystemWorks }) => {
   await start(page, openSystemWorks, []);
-  await go(page, "Repair center");
+  await page.getByRole("button", { name: "View guided repairs", exact: true }).click();
   await page.getByText("Check the service", { exact: true }).click();
   await expect(page.getByText("Windows reported a stopped service.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clear the Windows DNS cache" })).toHaveCount(0);
@@ -79,7 +80,7 @@ test("DNS requires confirmation and reports independent before and after evidenc
   await start(page, openSystemWorks, features, { dns_repair: { result: {
     state: "partial", reason: "cache_entries_observed", beforeCount: 12, afterCount: 2
   } } });
-  await go(page, "Repair center");
+  await page.getByRole("button", { name: "View guided repairs", exact: true }).click();
   await page.getByRole("button", { name: "Clear the Windows DNS cache" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();

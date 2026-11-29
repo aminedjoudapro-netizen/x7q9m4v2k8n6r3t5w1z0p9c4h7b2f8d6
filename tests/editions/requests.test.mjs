@@ -20,7 +20,7 @@ for (const license of ["missing", "invalid", "expired", "free"]) {
   });
 }
 
-for (const license of ["plus", "professional"]) {
+for (const license of ["plus", "Standard", "Advanced", "Professional", "Business Standard", "Business Premium", "Enterprise"]) {
   test(`${license} mock sample and opt-in simulated repair`, async () => {
     const { invoke, effects } = start(license);
     const sample = await invoke("performance_sample");
@@ -37,12 +37,23 @@ for (const license of ["plus", "professional"]) {
   });
 }
 
-test("Plus lacks Professional-only correlation even with a matching signed legacy plan", async () => {
+test("the legacy label maps to Standard and preserves its rights", async () => {
   const { invoke } = start("plus");
   const plus = await invoke("account", { request: { action: "state" } });
   const professional = await start("professional").invoke("account", { request: { action: "state" } });
   assert.equal(plus.plan, "Standard");
-  assert.equal(plus.edition, "Plus");
-  assert(!plus.features.includes("advanced_correlation"));
-  assert(professional.features.includes("advanced_correlation"));
+  assert.equal(plus.edition, "Standard");
+  assert(!plus.features.includes("diagnostics.advanced"));
+  assert(professional.features.includes("diagnostics.advanced"));
+});
+
+test("a foreground monitoring trial in the fixture grants exactly that scope", async () => {
+  const { invoke } = start("Free");
+  const active = await invoke("trial", {request:{action:"start",feature:"monitoring.session"}});
+  assert.equal(active.status,"active");
+  await invoke("performance_sample",{scope:"monitoring"});
+  await assert.rejects(invoke("performance_sample",{scope:"gaming"}));
+  await assert.rejects(invoke("optimization_snapshot"));
+  await assert.rejects(invoke("trial",{request:{action:"start",feature:"optimization.snapshot"}}));
+  assert.equal((await invoke("account",{request:{action:"state"}})).edition,"Free");
 });

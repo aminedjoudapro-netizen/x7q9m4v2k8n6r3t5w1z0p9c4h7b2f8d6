@@ -1,15 +1,19 @@
 //! Collecte locale en lecture seule des mesures matérielles Windows.
 
+use serde::Serialize;
 use serde_json::{Value, json};
 
-#[derive(Default)]
+#[derive(Default, Serialize)]
 struct Snapshot {
     cpu_name: Option<String>,
     cpu_percent: Option<f64>,
     cpu_clock_mhz: Option<u32>,
     logical_processors: Option<u32>,
-    memory_total_bytes: Option<u64>,
-    memory_used_bytes: Option<u64>,
+    #[serde(flatten)]
+    memory: Memory,
+    memory_modules: Option<Vec<MemoryModule>>,
+    #[serde(flatten)]
+    network: Network,
     disk_total_bytes: Option<u64>,
     disk_free_bytes: Option<u64>,
     disk_volume: Option<String>,
@@ -18,9 +22,55 @@ struct Snapshot {
     disk_write_bytes_per_sec: Option<f64>,
     gpu_name: Option<String>,
     gpu_percent: Option<f64>,
+    temperature_c: Option<f64>,
     battery_present: Option<bool>,
     battery_percent: Option<u8>,
 }
+
+#[derive(Default, Serialize)]
+pub(crate) struct Memory {
+    memory_total_bytes: Option<u64>,
+    memory_used_bytes: Option<u64>,
+    memory_available_bytes: Option<u64>,
+    memory_load_percent: Option<u32>,
+    memory_commit_used_bytes: Option<u64>,
+    memory_commit_limit_bytes: Option<u64>,
+    memory_commit_peak_bytes: Option<u64>,
+    memory_commit_percent: Option<f64>,
+    memory_cache_bytes: Option<u64>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct MemoryModule {
+    size_bytes: Option<u64>,
+    speed_mt_s: Option<u32>,
+    configured_speed_mt_s: Option<u32>,
+}
+
+#[derive(Default, Serialize)]
+pub(crate) struct Network {
+    network_interfaces: Option<Vec<NetworkInterface>>,
+    network_receive_bytes_per_sec: Option<f64>,
+    network_send_bytes_per_sec: Option<f64>,
+    network_latency_ms: Option<f64>,
+    network_packet_loss_percent: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct NetworkInterface {
+    index: u32,
+    #[serde(rename = "type")]
+    kind: &'static str,
+    state: &'static str,
+    hardware: bool,
+    receive_link_bits_per_sec: Option<u64>,
+    send_link_bits_per_sec: Option<u64>,
+    receive_bytes_per_sec: Option<f64>,
+    send_bytes_per_sec: Option<f64>,
+}
+
+#[cfg(windows)]
+pub(crate) use telemetry::{NetworkWindow, memory};
 
 /// Prend un instantané local. À appeler hors du fil d'interface car les
 /// compteurs d'activité nécessitent deux lectures espacées.
@@ -30,25 +80,356 @@ pub fn snapshot() -> Value {
     #[cfg(not(windows))]
     let data = Snapshot::default();
 
-    json!({
-        "cpu_name": data.cpu_name,
-        "cpu_percent": data.cpu_percent,
-        "cpu_clock_mhz": data.cpu_clock_mhz,
-        "logical_processors": data.logical_processors,
-        "memory_total_bytes": data.memory_total_bytes,
-        "memory_used_bytes": data.memory_used_bytes,
-        "disk_total_bytes": data.disk_total_bytes,
-        "disk_free_bytes": data.disk_free_bytes,
-        "disk_volume": data.disk_volume,
-        "disk_models": data.disk_models,
-        "disk_read_bytes_per_sec": data.disk_read_bytes_per_sec,
-        "disk_write_bytes_per_sec": data.disk_write_bytes_per_sec,
-        "gpu_name": data.gpu_name,
-        "gpu_percent": data.gpu_percent,
-        "temperature_c": null,
-        "battery_present": data.battery_present,
-        "battery_percent": data.battery_percent,
-    })
+    json!(data)
+}
+
+#[cfg(windows)]
+mod telemetry {
+    use super::{Memory, MemoryModule, Network, NetworkInterface};
+    use std::{collections::BTreeMap, mem::{offset_of, size_of}, ptr::null_mut, time::{Duration, Instant}};
+    use windows_sys::Win32::{
+        Foundation::ERROR_SUCCESS,
+        NetworkManagement::{
+            IpHelper::{
+                FreeMibTable, GetIfTable2, IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211,
+                IF_TYPE_PPP, IF_TYPE_SOFTWARE_LOOPBACK, IF_TYPE_TUNNEL, IF_TYPE_WWANPP,
+                IF_TYPE_WWANPP2, MIB_IF_ROW2, MIB_IF_TABLE2,
+            },
+            Ndis::{
+                IF_OPER_STATUS, IfOperStatusDormant, IfOperStatusDown, IfOperStatusLowerLayerDown,
+                IfOperStatusNotPresent, IfOperStatusTesting, IfOperStatusUp,
+            },
+        },
+        System::{
+            ProcessStatus::{K32GetPerformanceInfo, PERFORMANCE_INFORMATION},
+            SystemInformation::{GetSystemFirmwareTable, GlobalMemoryStatusEx, MEMORYSTATUSEX, RSMB},
+        },
+    };
+
+    pub(crate) fn memory() -> Memory {
+        let mut stats = Memory::default();
+        let mut status = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+        // SAFETY: Le tampon inscriptible annonce sa taille.
+        if unsafe { GlobalMemoryStatusEx(&mut status) } != 0 {
+            stats.memory_total_bytes = Some(status.ullTotalPhys);
+            stats.memory_available_bytes = Some(status.ullAvailPhys);
+            stats.memory_used_bytes = status.ullTotalPhys.checked_sub(status.ullAvailPhys);
+            stats.memory_load_percent = (status.dwMemoryLoad <= 100).then_some(status.dwMemoryLoad);
+        }
+        let size = size_of::<PERFORMANCE_INFORMATION>() as u32;
+        let mut info = PERFORMANCE_INFORMATION { cb: size, ..Default::default() };
+        // SAFETY: Le tampon inscriptible et le paramètre size correspondent à sa taille.
+        if unsafe { K32GetPerformanceInfo(&mut info, size) } != 0 && info.PageSize > 0 {
+            let bytes = |pages: usize| (pages as u64).checked_mul(info.PageSize as u64);
+            stats.memory_commit_used_bytes = bytes(info.CommitTotal);
+            stats.memory_commit_limit_bytes = bytes(info.CommitLimit);
+            stats.memory_commit_peak_bytes = bytes(info.CommitPeak);
+            stats.memory_cache_bytes = bytes(info.SystemCache);
+            stats.memory_commit_percent = commit_percent(info.CommitTotal, info.CommitLimit);
+        }
+        stats
+    }
+
+    fn commit_percent(used: usize, limit: usize) -> Option<f64> {
+        (limit > 0 && used <= limit).then(|| used as f64 / limit as f64 * 100.0)
+    }
+
+    pub(super) fn memory_modules() -> Option<Vec<MemoryModule>> {
+        const MAX_BYTES: u32 = 1024 * 1024;
+        // SAFETY: La première lecture utilise un tampon nul et retourne sa taille.
+        let capacity = unsafe { GetSystemFirmwareTable(RSMB, 0, null_mut(), 0) };
+        if !(8..=MAX_BYTES).contains(&capacity) {
+            return None;
+        }
+        let mut buffer = vec![0; capacity as usize];
+        // SAFETY: Ce tampon inscriptible contient les capacity octets annoncés.
+        let size = unsafe { GetSystemFirmwareTable(RSMB, 0, buffer.as_mut_ptr(), capacity) };
+        if size != capacity {
+            return None;
+        }
+        parse_memory_modules(&buffer)
+    }
+
+    fn parse_memory_modules(buffer: &[u8]) -> Option<Vec<MemoryModule>> {
+        let speed_is_transfer_rate = (buffer.get(1)?, buffer.get(2)?) >= (&3, &1);
+        let declared = u32::from_le_bytes(buffer.get(4..8)?.try_into().ok()?) as usize;
+        let mut entries = buffer.get(8..)?.get(..declared)?;
+        let mut modules = Vec::new();
+        while !entries.is_empty() {
+            let entry_type = *entries.first()?;
+            let length = *entries.get(1)? as usize;
+            if length < 4 {
+                return None;
+            }
+            let entry = entries.get(..length)?;
+            let tail = entries.get(length..)?;
+            let next = tail.windows(2).position(|bytes| bytes == [0, 0])?;
+            entries = tail.get(next + 2..)?;
+            if entry_type == 127 {
+                break;
+            }
+            if entry_type == 17 {
+                if let Some(module) = module(entry, speed_is_transfer_rate)? {
+                    modules.push(module);
+                    if modules.len() > 512 { return None; }
+                }
+            }
+        }
+        (!modules.is_empty()).then_some(modules)
+    }
+
+    fn module(entry: &[u8], speed_is_transfer_rate: bool) -> Option<Option<MemoryModule>> {
+        let word = |offset| entry.get(offset..offset + 2)?.try_into().ok().map(u16::from_le_bytes);
+        let dword = |offset| entry.get(offset..offset + 4)?.try_into().ok().map(u32::from_le_bytes);
+        let size_bytes = match word(0x0c)? {
+            0 => return Some(None),
+            0xffff => None,
+            0x7fff => dword(0x1c).filter(|value| (1..=0x7fff_ffff).contains(value)).map(|value| u64::from(value) << 20),
+            value if value & 0x8000 != 0 => Some(u64::from(value & 0x7fff) << 10).filter(|&bytes| bytes > 0),
+            value => Some(u64::from(value) << 20),
+        };
+        let speed = |base, extended| {
+            if !speed_is_transfer_rate {
+                return None;
+            }
+            match word(base)? {
+                0 => None,
+                0xffff => dword(extended).filter(|value| (65_535..=0x7fff_ffff).contains(value)),
+                value => Some(u32::from(value)),
+            }
+        };
+        Some(Some(MemoryModule {
+            size_bytes,
+            speed_mt_s: speed(0x15, 0x54),
+            configured_speed_mt_s: speed(0x20, 0x58),
+        }))
+    }
+
+    #[derive(Clone, Copy)]
+    struct Interface {
+        index: u32,
+        kind: u32,
+        oper_status: IF_OPER_STATUS,
+        hardware: bool,
+        link: [u64; 2],
+        octets: [u64; 2],
+    }
+
+    struct InterfaceTable(*mut MIB_IF_TABLE2);
+
+    impl Drop for InterfaceTable {
+        fn drop(&mut self) {
+            // SAFETY: Cette table est allouée et documentée par GetIfTable2.
+            unsafe { FreeMibTable(self.0.cast()) };
+        }
+    }
+
+    fn interfaces() -> Option<BTreeMap<u64, Interface>> {
+        const MAX_INTERFACES: usize = 4096;
+        let mut table = null_mut();
+        // SAFETY: Table reçoit l'adresse d'un tampon alloué par Windows.
+        if unsafe { GetIfTable2(&mut table) } != ERROR_SUCCESS || table.is_null() {
+            return None;
+        }
+        let table = InterfaceTable(table);
+        // SAFETY: Après succès la table contient le compteur SDK.
+        let count = unsafe { (*table.0).NumEntries } as usize;
+        if count == 0 { return Some(BTreeMap::new()); }
+        if count > MAX_INTERFACES { return None; }
+        // SAFETY: Le champ Table inline est un tableau souple après son padding Win32.
+        // Le système a alloué count entrées initialisées de taille et d'alignement SDK.
+        let rows = unsafe {
+            let pointer = table.0.cast::<u8>().add(offset_of!(MIB_IF_TABLE2, Table)).cast::<MIB_IF_ROW2>();
+            std::slice::from_raw_parts(pointer, count)
+        };
+        Some(rows.iter().filter(|row| row.Type != IF_TYPE_SOFTWARE_LOOPBACK).map(|row| {
+            // SAFETY: NET_LUID.Value représente les mêmes bits que les champs du SDK.
+            let id = unsafe { row.InterfaceLuid.Value };
+            let data = Interface {
+                index: row.InterfaceIndex,
+                kind: row.Type,
+                oper_status: row.OperStatus,
+                // HardwareInterface est le premier bit documenté de l'octet Win32.
+                hardware: row.InterfaceAndOperStatusFlags._bitfield & 1 != 0,
+                link: [row.ReceiveLinkSpeed, row.TransmitLinkSpeed],
+                octets: [row.InOctets, row.OutOctets],
+            };
+            (id, data)
+        }).collect())
+    }
+
+    fn interface_kind(kind: u32) -> &'static str {
+        match kind {
+            IF_TYPE_ETHERNET_CSMACD => "ethernet",
+            IF_TYPE_IEEE80211 => "wifi",
+            IF_TYPE_PPP => "ppp",
+            IF_TYPE_TUNNEL => "tunnel",
+            IF_TYPE_WWANPP | IF_TYPE_WWANPP2 => "mobile",
+            _ => "other",
+        }
+    }
+
+    #[allow(non_upper_case_globals)]
+    fn interface_state(status: IF_OPER_STATUS) -> &'static str {
+        match status {
+            IfOperStatusUp => "up",
+            IfOperStatusDown => "down",
+            IfOperStatusTesting => "testing",
+            IfOperStatusDormant => "dormant",
+            IfOperStatusNotPresent => "not_present",
+            IfOperStatusLowerLayerDown => "lower_layer_down",
+            _ => "unknown",
+        }
+    }
+
+    fn rate(previous: u64, current: u64, duration: Duration) -> Option<f64> {
+        if duration.is_zero() || previous == u64::MAX || current == u64::MAX {
+            return None;
+        }
+        let delta = current.checked_sub(previous)?;
+        Some(delta as f64 / duration.as_secs_f64())
+    }
+
+    pub(crate) struct NetworkWindow {
+        before: BTreeMap<u64, Interface>,
+        started: Instant,
+    }
+
+    impl NetworkWindow {
+        pub(crate) fn start() -> Option<Self> {
+            let before = interfaces()?;
+            Some(Self { before, started: Instant::now() })
+        }
+
+        pub(crate) fn finish(start: Option<Self>) -> Network {
+            let Some(current) = interfaces() else { return Network::default() };
+            let elapsed = start.as_ref().map(|sample| sample.started.elapsed());
+            report_network(start.as_ref().map(|sample| &sample.before), current, elapsed)
+        }
+    }
+
+    fn report_network(before: Option<&BTreeMap<u64, Interface>>, current: BTreeMap<u64, Interface>, elapsed: Option<Duration>) -> Network {
+        let mut rows = Vec::with_capacity(current.len());
+        let mut aggregate = [Some(0.0), Some(0.0)];
+        let mut hardware_up = 0;
+        for (id, row) in current {
+            let up = row.oper_status == IfOperStatusUp;
+            let previous = before.and_then(|table| table.get(&id)).filter(|prior| {
+                up && prior.oper_status == IfOperStatusUp && prior.index == row.index && prior.kind == row.kind
+                    && prior.hardware == row.hardware
+            });
+            let [receive, send] = std::array::from_fn(|direction| {
+                rate(previous?.octets[direction], row.octets[direction], elapsed?)
+            });
+            if up && row.hardware {
+                hardware_up += 1;
+                aggregate[0] = aggregate[0].zip(receive).map(|(sum, next)| sum + next);
+                aggregate[1] = aggregate[1].zip(send).map(|(sum, next)| sum + next);
+            }
+            let has_link = |speed| (up && speed > 0 && speed < u64::MAX).then_some(speed);
+            rows.push(NetworkInterface {
+                index: row.index, kind: interface_kind(row.kind), state: interface_state(row.oper_status),
+                hardware: row.hardware, receive_link_bits_per_sec: has_link(row.link[0]),
+                send_link_bits_per_sec: has_link(row.link[1]), receive_bytes_per_sec: receive, send_bytes_per_sec: send,
+            });
+        }
+        rows.sort_by_key(|row| row.index);
+        Network {
+            network_interfaces: Some(rows),
+            network_receive_bytes_per_sec: (hardware_up > 0).then_some(aggregate[0]).flatten(),
+            network_send_bytes_per_sec: (hardware_up > 0).then_some(aggregate[1]).flatten(),
+            ..Network::default()
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn memory_ratio_requires_a_valid_denominator() {
+            assert_eq!(commit_percent(0, 3), Some(0.0));
+            assert_eq!(commit_percent(2, 8), Some(25.0));
+            assert_eq!(commit_percent(4, 3), None);
+            assert_eq!(commit_percent(0, 0), None);
+        }
+
+        #[test]
+        fn firmware_parser_handles_unknown_missing_and_extended_values() {
+            let mut table = vec![0, 3, 6, 0, 0, 0, 0, 0];
+            let mut module = [0u8; 0x5c];
+            module[0] = 17;
+            module[1] = module.len() as u8;
+            module[0x0c..0x0e].copy_from_slice(&0x7fffu16.to_le_bytes());
+            module[0x1c..0x20].copy_from_slice(&32768u32.to_le_bytes());
+            module[0x15..0x17].copy_from_slice(&0xffffu16.to_le_bytes());
+            module[0x54..0x58].copy_from_slice(&70000u32.to_le_bytes());
+            module[0x20..0x22].copy_from_slice(&3200u16.to_le_bytes());
+            table.extend_from_slice(&module);
+            table.extend_from_slice(b"ignored serial\0\0");
+            module[0x0c..0x0e].copy_from_slice(&[0, 0]);
+            table.extend_from_slice(&module);
+            table.extend_from_slice(&[0, 0, 127, 4, 0, 0, 0, 0]);
+            let size = (table.len() - 8) as u32;
+            table[4..8].copy_from_slice(&size.to_le_bytes());
+            assert_eq!(parse_memory_modules(&table), Some(vec![MemoryModule {
+                size_bytes: Some(32 << 30), speed_mt_s: Some(70000), configured_speed_mt_s: Some(3200),
+            }]));
+            table[1] = 2;
+            assert_eq!(parse_memory_modules(&table).unwrap()[0].speed_mt_s, None);
+            table.pop();
+            assert!(parse_memory_modules(&table).is_none());
+        }
+
+        #[test]
+        fn network_excludes_virtual_totals_and_drops_reset_counters() {
+            let row = Interface { index: 1, kind: IF_TYPE_ETHERNET_CSMACD, oper_status: IfOperStatusUp,
+                hardware: true, link: [1_000_000_000, u64::MAX], octets: [20, 400] };
+            let virtual_before = Interface { index: 2, hardware: false, ..row };
+            let first = BTreeMap::from([(15, row), (20, virtual_before)]);
+            let current = Interface { octets: [1020, 100], ..row };
+            let virtual_after = Interface { octets: [5020, 1400], ..virtual_before };
+            let network = report_network(Some(&first), BTreeMap::from([(20, virtual_after), (15, current)]), Some(Duration::from_secs(2)));
+            assert_eq!(network.network_receive_bytes_per_sec, Some(500.0));
+            assert_eq!(network.network_send_bytes_per_sec, None);
+            let rows = network.network_interfaces.unwrap();
+            assert_eq!(rows[0].index, 1);
+            assert_eq!(rows[0].receive_link_bits_per_sec, Some(1_000_000_000));
+            assert_eq!(rows[0].send_link_bits_per_sec, None);
+            assert_eq!(rows[1].receive_bytes_per_sec, Some(2500.0));
+            assert_eq!(rate(17, 17, Duration::from_secs(1)), Some(0.0));
+            assert_eq!(rate(17, 17, Duration::ZERO), None);
+        }
+
+        #[test]
+        #[ignore = "interroge les mesures mémoire, firmware et réseau réelles de Windows"]
+        fn windows_memory_and_network_smoke() {
+            let report = super::super::snapshot();
+            let available = report["memory_available_bytes"].as_u64();
+            if let Some(available) = available {
+                let total = report["memory_total_bytes"].as_u64().unwrap();
+                assert_eq!(report["memory_used_bytes"].as_u64(), total.checked_sub(available));
+            }
+            let commit = report["memory_commit_percent"].as_f64();
+            if let Some(commit) = commit {
+                assert!((0.0..=100.0).contains(&commit));
+                assert!(report["memory_commit_used_bytes"].as_u64().unwrap()
+                    <= report["memory_commit_limit_bytes"].as_u64().unwrap());
+            }
+            let modules = report["memory_modules"].as_array();
+            let interfaces = report["network_interfaces"].as_array();
+            let receive = report["network_receive_bytes_per_sec"].as_f64();
+            let send = report["network_send_bytes_per_sec"].as_f64();
+            for throughput in [receive, send].into_iter().flatten() {
+                assert!(throughput.is_finite() && throughput >= 0.0);
+            }
+            assert!(report["network_latency_ms"].is_null());
+            assert!(report["network_packet_loss_percent"].is_null());
+            println!("available={} commit={} modules={} interfaces={} receive={} send={}",
+                available.is_some(), commit.is_some(), modules.map(Vec::len).unwrap_or_default(),
+                interfaces.map(Vec::len).unwrap_or_default(), receive.is_some(), send.is_some());
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -89,7 +470,7 @@ mod windows {
                 },
                 Registry::{HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ, RegGetValueW},
                 SystemInformation::{
-                    GetSystemWindowsDirectoryW, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+                    GetSystemWindowsDirectoryW,
                 },
                 Threading::{
                     ALL_PROCESSOR_GROUPS, GetActiveProcessorCount, GetActiveProcessorGroupCount,
@@ -147,15 +528,17 @@ mod windows {
         });
         let gpu = crate::performance_sample::GpuWindow::start();
         let cpu_start = (groups == 1).then(processor_times).flatten();
+        let network = super::NetworkWindow::start();
         let start = Instant::now();
 
-        (data.memory_total_bytes, data.memory_used_bytes) = physical_memory();
+        data.memory = super::memory();
+        data.memory_modules = super::telemetry::memory_modules();
         data.disk_models = disk_models();
         data.gpu_name = primary_display_adapter();
         (data.battery_present, data.battery_percent) = battery();
 
-        if query.is_some() || cpu_start.is_some() || gpu.is_some() {
-            let window = if query.is_some() || gpu.is_some() {
+        if query.is_some() || cpu_start.is_some() || gpu.is_some() || network.is_some() {
+            let window = if query.is_some() || gpu.is_some() || network.is_some() {
                 PDH_SAMPLE_WINDOW
             } else {
                 NATIVE_SAMPLE_WINDOW
@@ -165,6 +548,7 @@ mod windows {
                 sleep(remaining);
             }
         }
+        data.network = super::NetworkWindow::finish(network);
         data.gpu_percent = gpu.and_then(crate::performance_sample::GpuWindow::finish);
         data.cpu_percent = cpu_start.and_then(|start| start.usage(processor_times()?));
         if let Some(query) = query.filter(Query::collect) {
@@ -256,21 +640,6 @@ mod windows {
 
     fn filetime_ticks(time: FILETIME) -> u64 {
         (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
-    }
-
-    fn physical_memory() -> (Option<u64>, Option<u64>) {
-        let mut memory = MEMORYSTATUSEX {
-            dwLength: size_of::<MEMORYSTATUSEX>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: La structure inscriptible annonce sa taille à Windows.
-        if unsafe { GlobalMemoryStatusEx(&mut memory) } == 0 {
-            return (None, None);
-        }
-        (
-            Some(memory.ullTotalPhys),
-            memory.ullTotalPhys.checked_sub(memory.ullAvailPhys),
-        )
     }
 
     fn windows_volume() -> Option<([u16; MAX_PATH as usize], Option<String>)> {

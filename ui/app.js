@@ -1,11 +1,13 @@
 import { centerView } from "./centers.js";
+import { subscriptionsTitle, subscriptionView } from "./subscriptions.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
+import { monitoringPanel } from "./monitoring.js";
 import { createAccountUI } from "./account.js";
 import { gauge, icon } from "./icons.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
-  metricCards, reportBadge, reportRows, reportState, reportText, trendPanel
+  metricCards, reportBadge, reportCoverage, reportRows, reportState, reportText, servicePlan, trendPanel
 } from "./reports.js";
 
 const sidebar = document.querySelector("#sidebar");
@@ -24,16 +26,21 @@ const routes = [
   { key: "hardware", symbol: "hardware", group: "systemNav", view: hardware },
   { key: "history", symbol: "history", group: "toolsNav", view: history },
   { key: "recovery", symbol: "recovery", group: "toolsNav", view: recovery },
+  { key: "subscriptions", symbol: "credit-card", group: "systemNav", view: subscriptions },
   { key: "settings", symbol: "settings", group: "footer", view: settings }
 ];
+const advancedRoutes = new Set(["hardware", "optimization", "monitoring", "gaming"]);
 const centerLabels = {
   fr: {repairs:"Centre de réparation",optimization:"Optimisation",monitoring:"Surveillance",gaming:"Analyse gaming"},
   en: {repairs:"Repair center",optimization:"Optimization",monitoring:"Monitoring",gaming:"Gaming analysis"}
 };
 let activeFeatures = [];
+let accountSnapshot;
+let accountLoading = true;
 for (const [key, symbol] of Object.entries({repairs:"shield", optimization:"cpu", monitoring:"hardware", gaming:"overview"})) {
   routes.push({ key, symbol, group:"toolsNav", view: () => centerView({
-    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show
+    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show,
+    trial: accountSnapshot?.trial, reloadAccount
   }) });
 }
 const views = new Map(routes.map(({ key, view }) => [key, view]));
@@ -62,6 +69,7 @@ function readPreferences() {
   return {
     language: saved.language === "en" ? "en" : "fr",
     theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : "dark",
+    mode: saved.mode === "advanced" ? "advanced" : "simple",
     collapsed: saved.collapsed === true,
     reduceMotion: saved.reduceMotion === true
   };
@@ -71,25 +79,37 @@ const preferences = readPreferences();
 let accountName = "";
 const accountUI = createAccountUI({
   async invoke(command, args) {
-    const account = await invoke(command, args);
-    const nextFeatures = Array.isArray(account?.features) ? account.features : [];
-    const accessChanged = nextFeatures.length !== activeFeatures.length ||
-      nextFeatures.some(feature => !activeFeatures.includes(feature));
-    activeFeatures = nextFeatures;
-    if (accessChanged && Object.hasOwn(centerLabels[preferences.language], state.route)) render();
-    accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
-    const welcome = document.getElementById("dashboard-welcome");
-    if (welcome) welcome.textContent = welcomeText();
-    return account;
+    try {
+      const account = await invoke(command, args);
+      const nextFeatures = Array.isArray(account?.features) ? account.features : [];
+      const accessChanged = nextFeatures.length !== activeFeatures.length ||
+        nextFeatures.some(feature => !activeFeatures.includes(feature)) ||
+        accountSnapshot?.trial?.status !== account?.trial?.status;
+      accountSnapshot = account;
+      activeFeatures = nextFeatures;
+      accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
+      if (accessChanged && (Object.hasOwn(centerLabels[preferences.language], state.route) ||
+          (preferences.mode === "advanced" && ["overview", "diagnostics", "hardware"].includes(state.route)))) render();
+      const welcome = document.getElementById("dashboard-welcome");
+      if (welcome) {
+        welcome.textContent = welcomeText();
+        welcome.hidden = preferences.mode === "simple" && !accountName;
+      }
+      return account;
+    } finally {
+      accountLoading = false;
+      if (state.route === "subscriptions") render();
+    }
   },
   showSettings: fieldId => {
     show("settings", null, !fieldId);
     if (fieldId) document.getElementById(fieldId)?.focus();
-  }
+  },
+  showSubscriptions: () => show("subscriptions")
 });
 const state = {
   route: "overview", reports: [], report: null, recovery: null,
-  activity: "initialize", error: null, toastTimer: null, toastKey: null
+  historyReadable: false, activity: "initialize", error: null, toastTimer: null, toastKey: null
 };
 
 function invoke(command, args) {
@@ -99,7 +119,19 @@ function invoke(command, args) {
 }
 
 function copy() {
-  return {...languages[preferences.language], ...centerLabels[preferences.language]};
+  return {...languages[preferences.language], ...centerLabels[preferences.language],
+    subscriptions: subscriptionsTitle(preferences.language)};
+}
+
+function reloadAccount() {
+  accountLoading = true;
+  if (state.route === "subscriptions") render();
+  return accountUI.load();
+}
+
+function subscriptions() {
+  return subscriptionView({ language: preferences.language, account: accountSnapshot, loading: accountLoading,
+    retry: reloadAccount, show, activate: accountUI.openActivation });
 }
 
 function welcomeText() {
@@ -220,7 +252,8 @@ function sidebarUI(t) {
       "aria-current": active ? "page" : null, onClick: () => show(key)
     }, icon(symbol, 19), el("span", { className: "nav-label" }, t[key]));
   };
-  const group = name => routes.filter(route => route.group === name).map(makeNav);
+  const group = name => routes.filter(({ key, group }) => group === name &&
+    (preferences.mode === "advanced" || key === state.route || (!advancedRoutes.has(key) && key !== "subscriptions"))).map(makeNav);
 
   sidebar.replaceChildren(
     el("button", { type: "button", className: "brand", "aria-label": "SystemWorks", onClick: () => show("overview") },
@@ -250,11 +283,24 @@ function toolbarUI(t) {
   const location = state.route === "report" ? t.history : t[state.route];
   const toggle = button(isCollapsed ? t.expandSidebar : t.collapseSidebar, "panel", toggleSidebar,
     { kind: "quiet", iconOnly: true, id: "sidebar-toggle", "aria-pressed": isCollapsed ? "true" : "false" });
+  const modeSwitch = el("div", { className: "mode-switch", role: "group", "aria-label": t.displayMode },
+    ["simple", "advanced"].map(mode => el("button", {
+      type: "button", id: "mode-" + mode, "aria-pressed": String(preferences.mode === mode),
+      onClick: () => {
+        if (preferences.mode === mode) return;
+        if (mode === "simple" && advancedRoutes.has(state.route)) {
+          state.route = "overview";
+          workspace.scrollTop = 0;
+        }
+        changePreference("mode", mode, "mode-" + mode);
+      }
+    }, mode === "simple" ? t.simpleMode : t.advancedMode)));
   toolbar.replaceChildren(
     toggle,
     el("div", { className: "toolbar-trail" },
       el("span", {}, "SystemWorks"), icon("chevron", 13), el("strong", {}, location)
     ),
+    modeSwitch,
     el("button", { type: "button", className: "search-trigger", title: "Ctrl+K", "aria-label": t.search,
       "aria-keyshortcuts": "Control+k", onClick: openSearch },
       icon("search", 17), el("span", {}, t.search), el("kbd", { "aria-hidden": "true" }, "Ctrl K")
@@ -268,10 +314,37 @@ function heading(title, subtitle, action) {
     el("div", {}, el("h1", { tabindex: -1 }, title), el("p", {}, subtitle)), action);
 }
 
+let scanLevel = "standard";
+const scanGroups = new Set(["services", "network"]);
 function scanButton(t, kind = "primary") {
   const scanning = state.activity === "scan";
-  return button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
+  const fr = preferences.language === "fr";
+  const run = button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
     { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null });
+  if (preferences.mode === "simple") return run;
+  const deep = activeFeatures.includes("diagnostics.deep");
+  const full = activeFeatures.includes("diagnostics.advanced");
+  if (!full && ["full","custom"].includes(scanLevel)) scanLevel = "standard";
+  if (!deep && scanLevel === "deep") scanLevel = "standard";
+  const picker = el("select", {"aria-label": fr ? "Niveau d’analyse" : "Scan level", disabled: state.activity !== null},
+    el("option", {value:"quick"}, fr ? "Rapide" : "Quick"),
+    el("option", {value:"standard"}, "Standard"),
+    deep ? el("option", {value:"deep"}, fr ? "Approfondie" : "Deep") : null,
+    full ? el("option", {value:"full"}, fr ? "Complète" : "Full") : null,
+    full ? el("option", {value:"custom"}, fr ? "Personnalisée" : "Custom") : null);
+  picker.value = scanLevel;
+  const groups = el("fieldset", {hidden: scanLevel !== "custom"}, el("legend", {}, fr ? "Contrôles supplémentaires" : "Additional checks"));
+  for (const [key,label] of Object.entries({services:"Services",network:fr?"Réseau":"Network",events:fr?"Événements":"Events",devices:fr?"Périphériques":"Devices"})) {
+    const box = el("input", {type:"checkbox",checked:scanGroups.has(key)});
+    box.addEventListener("change", () => {
+      if (box.checked) scanGroups.add(key);
+      else if (scanGroups.size > 1) scanGroups.delete(key);
+      else box.checked = true;
+    });
+    groups.append(el("label", {},box,label));
+  }
+  picker.addEventListener("change", () => { scanLevel = picker.value; groups.hidden = scanLevel !== "custom"; });
+  return el("div", {className:"scan-actions"}, picker, groups, run);
 }
 
 function healthPanel(t, labels, report, rows) {
@@ -286,8 +359,8 @@ function healthPanel(t, labels, report, rows) {
   const alert = rows.find(entry => ["critical", "error", "warning"].includes(entry.severity));
   const review = checkRows.find(check => check.status === "review");
   const reason = alert ? reportSnippet(alert, "title") : review && reportSnippet(review, "name");
-  const completed = checkRows.filter(check => check.status === "ok" || check.status === "review").length;
-  const coverage = checkRows.length ? labels.checkedOf(completed, checkRows.length) : t.unknown;
+  const { completed, total } = reportCoverage(report);
+  const coverage = total ? labels.checkedOf(completed, total) : t.unknown;
   const date = report ? el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, preferences.language)) : t.noSavedScan;
   const temperature = report?.hardware.temperature_c;
   const temperatureText = Number.isFinite(temperature)
@@ -340,7 +413,7 @@ function dashboardCards(report, t) {
 }
 
 function incidentsPanel(t, report, rows) {
-  const content = rows.length ? el("ul", { className: "incident-list" }, rows.slice(0, 2).map(entry => {
+  const list = rows.slice(0, 2).map(entry => {
     const title = reportSnippet(entry, "title");
     const recommendation = reportSnippet(entry, "recommendation", t.noRecommendation);
     return el("li", {},
@@ -351,11 +424,91 @@ function incidentsPanel(t, report, rows) {
           el("span", { lang: recommendation.lang }, recommendation.text)), icon("chevron", 16)
       )
     );
-  })) : emptyLine("shield", report ? t.noFindings : t.firstScanFindings);
+  });
+  if (!list.length) {
+    const index = checks(report).findIndex(check => check.status === "review");
+    if (index >= 0) {
+      const name = reportSnippet(checks(report)[index], "name");
+      list.push(el("li", {}, button(name.text, "warning", () => showDetail(`check-${index}`), { lang: name.lang })));
+    }
+  }
+  const services = servicePlan(report)?.items ?? [];
+  if (services.length) {
+    list.push(el("li", {}, button(t.serviceEvidence + " · " + services.map(item => item.service).join(", "),
+      "shield", () => show("repairs"), { kind: "link" })));
+  }
+  const content = list.length ? el("ul", { className: "incident-list" }, list)
+    : emptyLine("info", report ? (reportState(report) === "partial" ? t.checksFailed : t.noFindings) : t.firstScanFindings);
   return el("section", { className: "card panel dashboard-panel" },
     sectionHead(t.incidents, button(t.diagnosticsLink, "arrow", () => show("diagnostics"), { kind: "link" })),
     content
   );
+}
+
+function repairAction(report) {
+  const fr = preferences.language === "fr";
+  if (state.recovery?.can_repair) {
+    return button(fr ? "Réparer l’historique" : "Repair history", "recovery", () => show("recovery"));
+  }
+  if (servicePlan(report)?.items.length) return button(fr ? "Examiner les services" : "Review services", "shield", () => show("repairs"));
+  if (!report?.diagnostics?.procedures?.some(row => row?.mode === "manual")) return null;
+  return button(fr ? "Voir les réparations guidées" : "View guided repairs", "shield", () => show("repairs"));
+}
+function simpleOverview(t, report, rows, attention) {
+  const header = heading(t.dashboardTitle, el("span", { id: "dashboard-welcome", hidden: !accountName }, welcomeText()));
+  const loading = state.activity === "initialize";
+  const unreadable = !loading && !state.historyReadable;
+  const canShowReport = !loading && !unreadable && !!report;
+  const key = reportState(canShowReport ? report : null);
+  const [title, detail, symbol] = {
+    pending: [t.firstScan, t.firstScanDetail, "diagnostic"],
+    review: [t.reviewTitle, t.reviewDescription, "warning"],
+    clear: [t.clearTitle, t.clearDescription, "shield"],
+    partial: [t.partialTitle, t.partialDescription, "info"]
+  }[key];
+  const historyAction = button(t.recoveryLink, "recovery", () => show("recovery"));
+  const finding = canShowReport && rows.find(row => ["critical", "error", "warning"].includes(row.severity));
+  const priority = finding ? reportSnippet(finding, "title") : null;
+  const actions = el("div", { className: "brief-actions" });
+  if (unreadable) {
+    actions.append(button(t.retryHistory, "history", refresh, { kind: "primary", disabled: !!state.activity }), historyAction);
+  } else {
+    const next = repairAction(canShowReport ? report : null);
+    if (next) actions.append(next);
+    else if (attention) actions.append(historyAction);
+    else if (priority) actions.append(button(t.viewEvidence, "arrow", () => showDetail(`finding-${finding.index}`), { kind: "primary" }));
+    actions.append(scanButton(t, priority && !next && !attention ? "secondary" : "primary"));
+  }
+  const { completed, total } = reportCoverage(canShowReport ? report : null);
+  const incomplete = canShowReport && (!checks(report).length || completed < total);
+  const labels = dashboardMessages[preferences.language];
+  const hero = el("section", { className: "pc-brief", "aria-labelledby": "brief-title" },
+    el("div", { className: "brief-copy" },
+      el("p", { className: "brief-label" }, icon("hardware", 17), t.pcReport),
+      el("h2", { id: "brief-title" }, loading ? t.initializing : unreadable ? t.historyUnavailable : title),
+      !loading && !unreadable ? el("p", { className: "brief-detail", lang: priority?.lang }, priority?.text || detail) : null,
+      actions),
+    el("div", { className: "brief-art", "aria-hidden": "true" }, el("img", { src: "logo.svg", alt: "" })));
+  if (canShowReport) {
+    hero.append(el("div", { className: "brief-facts" },
+      el("span", {}, icon("clock", 16), t.lastScan, el("time", { datetime: report.timestamp }, dateLabel(report.timestamp, preferences.language))),
+      el("span", {}, icon(symbol, 16), labels.coverage, el("strong", {}, total ? labels.checkedOf(completed, total) : t.unknown))));
+  }
+  if (loading || unreadable) return [header, hero];
+  if (!report) {
+    const scope = [["hardware", t.windowsScope, t.windowsScopeDetail], ["cpu", t.hardwareScope, t.hardwareScopeDetail],
+      ["history", t.storageScope, t.storageScopeDetail]];
+    return [header, hero, el("section", { className: "scan-scope" }, sectionHead(t.firstScope),
+      el("ul", {}, scope.map(([iconName, name, description]) => el("li", {}, icon(iconName, 20),
+        el("div", {}, el("h3", {}, name), el("p", {}, description))))))];
+  }
+  return [header, hero,
+    incomplete && key === "review" ? el("p", { className: "coverage-note" }, icon("info", 17), t.checksFailed) : null,
+    incidentsPanel(t, report, rows),
+    el("section", { className: "simple-history" },
+      sectionHead(t.recent, button(t.historyLink, "arrow", () => show("history"), { kind: "link" })),
+      reportRows(state.reports.slice(0, 2), t, preferences.language, showReport, true))
+  ];
 }
 
 function overview(t) {
@@ -363,8 +516,9 @@ function overview(t) {
   const rows = findings(latest);
   const labels = dashboardMessages[preferences.language];
   const attention = state.recovery && (state.recovery.can_repair || ["corrupt", "unrecoverable"].includes(state.recovery.state));
+  if (preferences.mode === "simple") return simpleOverview(t, latest, rows, attention);
   const welcome = el("span", { id: "dashboard-welcome" }, welcomeText());
-  const header = heading(t.dashboardTitle, welcome, scanButton(t));
+  const header = heading(t.dashboardTitle, welcome, el("div", { className: "scan-actions" }, repairAction(latest), scanButton(t)));
   header.classList.add("dashboard-heading");
   return [
     header,
@@ -383,11 +537,25 @@ function overview(t) {
   ];
 }
 
+function stabilityPanel(report) {
+  const evidence = report?.diagnostics?.stability;
+  if (!evidence) return null;
+  const fr = preferences.language === "fr";
+  const pairs = evidence.associations ?? [];
+  return el("section", {className:"card panel"}, sectionHead(fr ? "Arrêts et écrans bleus" : "Restarts and bug checks"),
+    el("p", {}, !evidence.available ? (fr ? "Journal indisponible." : "Event log unavailable.") :
+      (fr ? "Événements examinés sur sept jours" : "Events examined over seven days") + " · " + evidence.records),
+    evidence.available && !pairs.length ? el("p", {}, fr ? "Aucune association temporelle observée." : "No temporal association observed.") : null,
+    ...pairs.map(pair => el("p", {}, (fr ? "Proximité temporelle, confiance faible" : "Temporal proximity, low confidence") +
+      " · #" + pair.restart_record + " / #" + pair.bugcheck_record + " · " + pair.separation_ms + " ms")));
+}
+
 function diagnostics(t) {
   const report = state.reports[0];
   return [
-    heading(t.diagnostics, t.diagnosticsSubtitle, scanButton(t)),
+    heading(t.diagnostics, t.diagnosticsSubtitle, el("div", { className: "scan-actions" }, repairAction(report), scanButton(t))),
     report ? reportSummary(t, report) : null,
+    stabilityPanel(report),
     report ? diagnosticDetails(report, t, preferences.language)
       : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))
   ];
@@ -480,7 +648,8 @@ function settings(t) {
     el("section", { className: "card panel" }, sectionHead(t.appearance, null),
       preferenceRow(t.theme, t.themeDescription, theme),
       preferenceRow(t.interfaceLanguage, null, lang),
-      preferenceRow(t.animations, t.animationDescription, motion))
+      preferenceRow(t.animations, t.animationDescription, motion)),
+    monitoringPanel({ language: preferences.language, invoke, openPlans: () => show("subscriptions") })
   ];
 }
 
@@ -488,6 +657,7 @@ function render() {
   const t = copy();
   syncToast(t);
   document.documentElement.lang = preferences.language;
+  document.documentElement.dataset.mode = preferences.mode;
   document.documentElement.dataset.reduceMotion = String(preferences.reduceMotion);
   document.querySelector("#shell").classList.toggle("sidebar-collapsed", preferences.collapsed);
   document.querySelector("#skip-link").textContent = t.skip;
@@ -598,7 +768,9 @@ async function loadData() {
     if (historyResult.status === "rejected") throw historyResult.reason;
     if (!Array.isArray(historyResult.value) || !historyResult.value.every(isReport)) throw new Error(copy().renderError);
     state.reports = historyResult.value;
+    state.historyReadable = true;
   } catch (cause) {
+    state.historyReadable = false;
     error ??= cause;
   }
   if (error !== undefined) throw error;
@@ -627,7 +799,8 @@ async function runScan() {
   status.textContent = copy().scanStartStatus;
   render();
   try {
-    const report = await invoke("scan");
+    const level = preferences.mode === "advanced" ? scanLevel : "standard";
+    const report = await invoke("scan", { level, groups: level === "custom" ? [...scanGroups] : [] });
     if (!isReport(report)) throw new Error(copy().renderError);
     state.reports = [report, ...state.reports.filter(item => item.timestamp !== report.timestamp)];
     notify("scanSuccess");
@@ -681,7 +854,7 @@ async function repairHistory() {
 
 scheme.addEventListener("change", setTheme);
 document.addEventListener("keydown", event => {
-  if (event.ctrlKey && event.key.toLowerCase() === "k" && !repairDialog.open && !searchDialog.open && !accountUI.hasOpenDialog()) {
+  if (event.ctrlKey && event.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
     event.preventDefault();
     openSearch();
   }

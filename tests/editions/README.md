@@ -9,7 +9,7 @@ node --test tests/editions/*.test.mjs
 
 Les appels directs simulés couvrent l’absence, l’invalidité et l’expiration
 d’une licence, une édition insuffisante, une édition prétendue par le
-frontend, le consentement DNS et la matrice Plus/Professional. Les entrées
+frontend, le consentement DNS et les sept éditions. Les entrées
 invalides sont des états de fixture. Le pont ne décode aucun jeton et les
 effets restent des compteurs en mémoire. Le scénario visuel vérifie l’accès
 gratuit aux alertes critiques à partir des vrais fichiers d’interface.
@@ -33,7 +33,7 @@ les révisions historiques, seuls ces tests structurels sont ignorés.
 Utiliser un compte Windows de laboratoire et un binaire de test construit
 depuis la révision qui passe `--require-editions`. Préparer des profils
 jetables distincts avec absence de preuve, preuve invalide ou expirée, puis
-des preuves de test valides Plus et Professional. Préparer une preuve
+des preuves de test valides pour chacune des six éditions payantes. Préparer une preuve
 expirée avec une échéance passée naturellement, sans modifier l’horloge.
 Réutiliser les dépendances Playwright verrouillées de `tests/ui`.
 
@@ -53,7 +53,7 @@ Relancer avec l’édition attendue pour chaque profil de test. La suite se
 connecte uniquement à une fenêtre Tauri locale, lit le compte puis invoque
 directement `performance_sample` et `optimization_snapshot`. En Free, le client doit refuser avec
 `edition_required`, même si les arguments prétendent représenter
-Professional. En Plus et Professional, le résultat doit respecter le
+Professional. Pour une édition payante valide, le résultat doit respecter le
 contrat de mesures, y compris les capteurs indisponibles, et le classement
 des cinq plus grands ensembles de travail accessibles au maximum. L’état du compte
 peut initialiser le magasin du profil de validation.

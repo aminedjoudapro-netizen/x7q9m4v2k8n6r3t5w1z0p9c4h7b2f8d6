@@ -49,12 +49,33 @@ function reportField(tag, entry, key, language, { fallback, ...attributes } = {}
   return el(tag, { ...attributes, lang }, translated ?? (original || fallback));
 }
 
+export function servicePlan(report) {
+  const plan = report?.diagnostics?.service_plan;
+  if (plan == null) return null;
+  const rows = Array.isArray(plan.items) ? plan.items : [];
+  const items = rows.filter(item => typeof item?.service === "string" && item.service &&
+    Number.isInteger(item.exit) && item.exit > 0);
+  const incomplete = !Array.isArray(plan.items) || items.length !== rows.length ||
+    !Array.isArray(plan.unavailable) || plan.unavailable.length > 0;
+  return { items, incomplete };
+}
+
+export function reportCoverage(report) {
+  const statuses = checks(report).map(check => check.status);
+  const plan = servicePlan(report);
+  if (plan) statuses.push(plan.incomplete ? "partial" : "ok");
+  const stability = report?.diagnostics?.stability;
+  if (stability != null) statuses.push(stability.available === true ? "ok" : "unavailable");
+  return { completed: statuses.filter(status => status === "ok" || status === "review").length,
+    total: statuses.length };
+}
+
 export function reportState(report) {
   if (!report) return "pending";
   if (findings(report).some(finding => issueSeverities.has(finding.severity)) ||
-      checks(report).some(check => check.status === "review")) return "review";
-  if (!checks(report).length || checks(report).some(check => check.status !== "ok")) return "partial";
-  return "clear";
+      checks(report).some(check => check.status === "review") || servicePlan(report)?.items.length) return "review";
+  const { completed, total } = reportCoverage(report);
+  return !checks(report).length || completed < total ? "partial" : "clear";
 }
 
 export function reportBadge(state, t) {
