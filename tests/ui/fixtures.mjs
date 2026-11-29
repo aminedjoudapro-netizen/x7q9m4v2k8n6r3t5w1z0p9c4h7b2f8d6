@@ -7,6 +7,7 @@ const catalog = JSON.parse(await readFile(new URL("../../commercial/plans.json",
 const resources = new Map([
   ["/", ["index.html", "text/html"]],
   ["/styles.css", ["styles.css", "text/css"]],
+  ["/redesign.css", ["redesign.css", "text/css"]],
   ["/centers.css", ["centers.css", "text/css"]],
   ["/subscriptions.css", ["subscriptions.css", "text/css"]],
   ["/account.css", ["account.css", "text/css"]],
