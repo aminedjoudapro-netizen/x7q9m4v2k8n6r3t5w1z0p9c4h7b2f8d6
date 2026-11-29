@@ -1,3 +1,22 @@
+# Phases de la nouvelle organisation
+
+| Phase | Livrable attendu |
+|---|---|
+| 0 | Sauvegarde locale, dépôt privé, cahier des charges et transmission Cloud |
+| 1 | Audit complet du code, de la sécurité, des droits et des fonctions annoncées |
+| 2 | Correction des défauts critiques et validation des travaux hérités |
+| 3 | Conception des parcours simples et avancés et système de design |
+| 4 | Refonte complète des écrans et vérification visuelle |
+| 5 | Moteurs de maintenance, optimisation, gaming et sécurité manquants |
+| 6 | Infrastructure commerciale et multiposte préparée pour validation |
+| 7 | Performances, sécurité et tests approfondis |
+| 8 | Installation, mises à jour, retour arrière et livraison Windows |
+| 9 | Qualification finale avant commercialisation |
+
+TASKS.md détaille les travaux. PROJECT_STATUS.md indique les capacités actuelles. La phase 0 est préparée, le lancement effectif de la phase 1 exige un environnement Cloud avec accès au dépôt.
+
+<details><summary>Plan historique à réconcilier pendant l’audit</summary>
+
 # Phases et critères d’acceptation
 
 | Phase | Critère mesurable de sortie | État |
@@ -14,3 +33,5 @@
 Le prix est une donnée de configuration dans commercial/plans.json. Les sept offres sont des hypothèses commerciales. Seules les capacités réellement disponibles dans le lot local sont présentées dans le produit. Le projet n’ouvre aucun paiement.
 
 Pour l’activation future, prévoir un outil d’émission hors client et un vérificateur de signatures reconnu. Lier les droits à un identifiant d’appareil approuvé, limiter les appareils, vérifier les dates et documenter les limites de révocation et de manipulation d’horloge hors ligne. Aucune clé privée de production dans le dépôt.
+
+</details>
