@@ -68,8 +68,8 @@ test("native handlers authorize the local signed edition before dispatch", {
   ]);
   appearsInOrder(body(main, "cleanup_staging"), [
     /entitlements::require\(&device,\s*"optimization\.cleanup"\)\s*\?/,
-    /with_store\(&storage,\s*\|store\|store\.cleanup\(/,
-    /confirmed\s*==\s*Some\(true\)/
+    /with_store\(&storage,\s*\|store\|\s*\{/,
+    /if\s+confirmed\s*!=\s*Some\(true\)/, /store\.intervene\("staging_cleanup"/, /store\.cleanup\(file\.as_deref\(\)/
   ]);
   appearsInOrder(body(main, "dns_repair"), [
     /if\s+!confirmed\s*\{\s*return\s+Err\("dns_confirmation_required"/,
