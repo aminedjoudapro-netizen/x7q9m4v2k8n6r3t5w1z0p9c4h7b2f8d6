@@ -87,7 +87,9 @@ fn repair_with(
             Err(_) => Ok(outcome("partial", "verification_unavailable", before, None)),
         },
         Err(ProcessFailure::Timeout | ProcessFailure::Read) => {
-            Ok(outcome("partial", "execution_unconfirmed", before, None))
+            // The process may have altered the cache before its completion became uncertain.
+            // Record an independent observation without attributing it to this invocation.
+            Ok(outcome("partial", "execution_unconfirmed", before, probe().ok()))
         }
         Err(ProcessFailure::Start) => Ok(outcome("failed", "could_not_start", before, None)),
         Err(ProcessFailure::Exit) => Ok(outcome("failed", "windows_rejected", before, None)),
@@ -227,7 +229,6 @@ mod tests {
         for (failure, state, reason) in [
             (ProcessFailure::Exit, "failed", "windows_rejected"),
             (ProcessFailure::Start, "failed", "could_not_start"),
-            (ProcessFailure::Timeout, "partial", "execution_unconfirmed"),
         ] {
             let mut baseline = Some(8);
             let report = repair_with(true, || Ok(baseline.take().expect("baseline only")), || Err(failure))
@@ -235,6 +236,18 @@ mod tests {
             assert_eq!(report["state"], state);
             assert_eq!(report["reason"], reason);
             assert!(report["afterCount"].is_null());
+        }
+    }
+
+    #[test]
+    fn uncertain_execution_observes_again_without_claiming_success_or_repeating_the_flush() {
+        for operation in [ProcessFailure::Timeout, ProcessFailure::Read] {
+            for (observation, expected) in [(Ok(0), Some(0)), (Ok(2), Some(2)), (Err(ProcessFailure::Read), None)] {
+                let report = simulate(Ok(8), observation, Err(operation));
+                assert_eq!(report["state"], "partial");
+                assert_eq!(report["reason"], "execution_unconfirmed");
+                assert_eq!(report["afterCount"], json!(expected));
+            }
         }
     }
 
