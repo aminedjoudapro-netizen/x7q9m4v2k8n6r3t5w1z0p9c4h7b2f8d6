@@ -23,3 +23,10 @@
 - **Bureau, VM jetable.** Exécuter la recette Windows du rapport d’audit sur le SHA soumis à revue et consigner version de Windows, résultat et codes d’erreur.
 - **Cloud, maintenance.** Qualifier la durée de validité des plans de service, le journal persistant des interventions et le comportement si l’appli s’arrête après la demande au SCM. Préparer les scénarios de restauration et de refus avant tout élargissement du catalogue.
 - **Cloud, UX.** Prolonger le parcours simple dans les centres, les paramètres et le compte. La première tranche livre l’accueil et le rail. Gaming reste limité aux observations CPU/GPU disponibles.
+
+## Blocages de diffusion
+
+- Préparer puis vérifier l’expurgation des adresses personnelles des commits historiques, de toutes les références et des métadonnées GitHub concernées.
+- Vérifier les chemins locaux et les ressources graphiques avant demande de nouvelle validation de publication.
+- Examiner PR 55 et PR 57 et intégrer les moteurs journalisés dans l’interface.
+- Garder SFC/DISM, mutations réseau et services sous qualification VM.

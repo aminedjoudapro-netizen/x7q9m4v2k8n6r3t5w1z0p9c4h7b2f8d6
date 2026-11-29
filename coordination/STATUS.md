@@ -1,6 +1,6 @@
 # Relais local et Cloud
 
-Le dépôt privé aminedjoudapro-netizen/SystemWorks est la référence commune. La branche main contient les sources du client Rust/Tauri, les collecteurs réels Windows, le tableau de bord bilingue, la récupération bornée, Cargo.lock, la politique de licences et la recette de construction. Les captures, profils de test, rapports personnels et clés restent locaux.
+Le dépôt privé aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6 est la référence commune. La branche main contient les sources du client Rust/Tauri, les collecteurs réels Windows, le tableau de bord bilingue, la récupération bornée, Cargo.lock, la politique de licences et la recette de construction. Les captures, profils de test, rapports personnels et clés restent locaux.
 
 | Responsable | Périmètre attribué | Fichiers réservés par mission |
 |---|---|---|
@@ -25,4 +25,4 @@ Codex Cloud a épuisé son quota. La direction locale reprend les missions 40 à
 
 Le Cloud redevient responsable du développement principal. PROJECT_STATUS.md et HANDOFF.md font autorité pour ce relais. Mission GitHub 52, branche local/verified-windows-maintenance, PR brouillon 53. La PR 48 reste ouverte. Aucun démarrage Cloud n’a été confirmé.
 
-**Prise en charge confirmée.** La branche `cloud/52-audit-accueil` porte la première tranche #54 de la mission #52. L’audit, les résultats et les cas à vérifier sur Windows sont versionnés. [Rapport de transmission](../docs/validation/audit-relais-52.md) · [Mission](https://github.com/aminedjoudapro-netizen/SystemWorks/issues/52)
+**Prise en charge confirmée.** La branche `cloud/52-audit-accueil` porte la première tranche #54 de la mission #52. L’audit, les résultats et les cas à vérifier sur Windows sont versionnés. [Rapport de transmission](../docs/validation/audit-relais-52.md) · [Mission](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/issues/52)

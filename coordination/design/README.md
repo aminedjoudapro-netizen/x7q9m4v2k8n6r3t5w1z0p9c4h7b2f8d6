@@ -2,7 +2,7 @@
 
 Le tableau ci-dessous fixe la responsabilité de chaque composant. La référence
 décrit une composition originale à décliner dans l’identité SystemWorks.
-[Architecture du produit](../../ARCHITECTURE.md) · [Contrat des interfaces existantes](../../docs/INTERFACES.md) · [Référence de la refonte](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/local/major-foundations/coordination/REFONTE.md)
+[Architecture du produit](../../ARCHITECTURE.md) · [Contrat des interfaces existantes](../../docs/INTERFACES.md) · [Référence de la refonte](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/local/major-foundations/coordination/REFONTE.md)
 
 | Composant | Données et comportement | Responsable |
 | --- | --- | --- |
@@ -84,13 +84,13 @@ Enterprise correspondent à Professional. Une absence de droit reconnu
 correspond à Free. `features` est un tableau de noms. Professional seul
 expose `advanced_correlation`, qui indique le droit déclaré. La disponibilité
 du moteur dans une version donnée relève de son raccordement.
-[Politique native des éditions](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/362330a/commercial/editions.json) · [Vérification des droits](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/362330a/src/entitlements.rs)
+[Politique native des éditions](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/362330a/commercial/editions.json) · [Vérification des droits](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/362330a/src/entitlements.rs)
 
 Le catalogue utilise `findingId` et `procedureId`. Chaque entrée contient
 `mode: "manual"`, une raison tirée de la preuve, la confiance,
 les préconditions, les étapes et la vérification. Les blocs de langue
 conservent la preuve historique lorsqu’une traduction manque.
-[Catalogue natif](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/c197074/src/repair_evidence.rs)
+[Catalogue natif](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/c197074/src/repair_evidence.rs)
 
 Un échantillon natif sans fenêtre mesurée renvoie les trois champs à
 `null`. Pour DNS, le résultat contient `beforeCount` et `afterCount`,
@@ -99,14 +99,14 @@ exige l’observation indépendante d’un cache vide après action.
 `already_clear` indique que le contrôle initial a suffi. `partial` et
 `failed` gardent la raison et les décomptes réellement connus. L’état
 exécutable ne conclut pas que le problème de réseau a été corrigé.
-[Échantillonnage natif](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/c197074/src/performance_sample.rs) · [Résultat DNS](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/c197074/src/dns_repair.rs)
+[Échantillonnage natif](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/c197074/src/performance_sample.rs) · [Résultat DNS](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/c197074/src/dns_repair.rs)
 
 `optimization_snapshot()` renvoie le nombre de processus lisibles et
 indisponibles et jusqu’à cinq entrées de mémoire résidente, classées par
 octets décroissants. La mémoire résidente peut inclure des pages partagées.
 L’interface affiche les noms dans la vue locale uniquement et limite la
 comparaison aux observations mesurées. Elle réserve une action explicite
-à la collecte. [Instantané natif](https://github.com/aminedjoudapro-netizen/SystemWorks/blob/362330a/src/process_pressure.rs)
+à la collecte. [Instantané natif](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/blob/362330a/src/process_pressure.rs)
 
 ## Validation du contrat
 

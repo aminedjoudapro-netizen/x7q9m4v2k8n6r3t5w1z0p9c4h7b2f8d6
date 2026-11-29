@@ -118,4 +118,4 @@ Cette revue Cloud a vérifié les chemins, les références aux tests et le code
 versionné en lecture seule. Les essais Windows mentionnés dans les PR de
 livraison relèvent de l’équipe locale. Les cas complémentaires de cette page
 sont des validations défensives à réaliser sur des données et profils de test.
-[Validation locale du client Compte](https://github.com/aminedjoudapro-netizen/SystemWorks/pull/34#issuecomment-7243148955)
+[Validation locale du client Compte](https://github.com/aminedjoudapro-netizen/x7q9m4v2k8n6r3t5w1z0p9c4h7b2f8d6/pull/34#issuecomment-7243148955)
