@@ -1,4 +1,7 @@
 fn main() {
+    // Tauri embeds frontendDist in the executable. Watch the UI tree so a
+    // visual-only change always produces a fresh local desktop build.
+    println!("cargo:rerun-if-changed=ui");
     let manifest = tauri_build::AppManifest::new().commands(&[
         "account",
         "optimization_snapshot",
