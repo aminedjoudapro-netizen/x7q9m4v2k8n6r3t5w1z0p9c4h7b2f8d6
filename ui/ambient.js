@@ -94,10 +94,12 @@ export function mountAmbient() {
     const q = level();
     if (q === "off") { canvas.hidden = true; return; }
     canvas.hidden = false;
-    const interval = q === "high" ? 33 : 67;
+    // The ambient layer is decorative. Keep the default well below the
+    // interactive frame rate so it leaves room for diagnostics and charts.
+    const interval = q === "high" ? 33 : 125;
     if (now - last >= interval) {
       last = now;
-      const scale = q === "high" ? .65 : .38;
+      const scale = q === "high" ? .65 : .30;
       const width = Math.max(1, Math.round(innerWidth * scale));
       const height = Math.max(1, Math.round(innerHeight * scale));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
