@@ -9,3 +9,9 @@ Partir de local/verified-windows-maintenance pour inspecter les travaux hérité
 Les images fournies par le propriétaire restent locales. Direction visuelle : simplicité de PC Manager, cohérence de Linear, organisation des actions de maintenance de CleanMyMac et lisibilité de Malwarebytes. Identité originale SystemWorks, mode simple par défaut, détails techniques progressifs, couleurs sobres, absence de chiffres inventés.
 
 Le Cloud doit signaler les tests qui nécessitent Windows interactif, une VM ou du matériel physique. Les scripts locaux et les profils de validation préservent le poste utilisateur. Les Actions restent à déclenchement manuel avec vérification du coût additionnel nul.
+
+## Travaux dans les espaces locaux
+- verified-windows, commit 8c9712e, 4 chemins modifiés ou non suivis. Vérifier avant récupération.
+- real-telemetry, commit 3f7b944, 1 chemins modifiés ou non suivis. Vérifier avant récupération.
+- gaming-history, commit 8c9712e, 3 chemins modifiés ou non suivis. Vérifier avant récupération.
+- subscription-polish, commit 43958bf, 0 chemins modifiés ou non suivis. Vérifier avant récupération.
