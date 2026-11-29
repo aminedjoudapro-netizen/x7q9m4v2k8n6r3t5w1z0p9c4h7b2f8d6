@@ -123,9 +123,9 @@ test("profile photo, password change, offline license, devices and safe support"
   await expect(page.locator("#account-feedback")).toContainText("Password changed.");
 
   await openMenuItem(page, "Subscription and billing");
-  await expect(dialog(page)).toContainText("Professional");
-  await expect(dialog(page)).toContainText("does not process payments");
-  await dialog(page).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Subscriptions" })).toBeFocused();
+  await expect(page.locator('[data-plan="Professional"]').getByText("Current plan", { exact: true })).toBeVisible();
+  await expect(page.locator(".subscriptions-summary")).toContainText("after commercial launch");
 
   await openMenuItem(page, "Manage devices");
   await dialog(page).getByLabel("Device name").fill("Fixture renamed");

@@ -1,0 +1,11 @@
+# Éditions et essais de SystemWorks
+
+Les tarifs mensuels et annuels figurent dans `commercial/plans.json`. La matrice utilisée par le moteur Rust se trouve dans `commercial/editions.json`. Free donne accès au diagnostic et aux procédures guidées. Standard ajoute la réparation DNS avec confirmation, la photographie de la mémoire et les sessions de mesure. Advanced ajoute la surveillance en arrière-plan. Professional et les trois offres pour organisations réservent également le droit de diagnostic avancé. La disponibilité des moteurs et le droit commercial sont distincts. Le produit actuel ne fournit pas de console de gestion de parc.
+
+L’essai hors ligne propose de choisir entre l’instantané mémoire et la surveillance de premier plan pour une fenêtre de 30 minutes. Le client vérifie une autorisation de campagne Ed25519. Le reçu DPAPI et le marqueur de consommation restent sur l’installation. Revenir à une sauvegarde complète, effacer le profil ou manipuler l’horloge limite la prévention des abus hors ligne. Aucun essai ne permet une intervention DNS ou un démarrage automatique.
+
+La licence commerciale s’active hors ligne. Le client présente les conditions provisoires et permet d’activer un jeton signé. Le simulateur de paiement est réservé au propriétaire dans `commercial/sandbox`. Il ne contacte aucun fournisseur. Aucun prélèvement, abonnement récurrent ou contrat de paiement n’est actif.
+
+Pour qualifier des licences de test, compiler un client de staging distinct avec une clé publique propriétaire et une sortie différente. Conserver sa clé privée hors du dépôt. L’utilitaire propriétaire propose `owner-edition` et `owner-trial` pour l’identifiant d’appareil du profil de validation. La recette de livraison locale refuse la variable de clé publique propriétaire. Une licence commerciale Standard ou supérieure reste signée par la clé commerciale configurée pour la construction.
+
+La surveillance utilise un thread natif et une icône Windows. La fermeture vers la zone de notification et le lancement à l’ouverture de session se règlent dans Paramètres. La surveillance conserve localement son dernier relevé. Quitter complètement arrête le processus. L’historique d’activation conserve au maximum 32 entrées contenant le nom de l’offre et son échéance.

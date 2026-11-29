@@ -87,7 +87,7 @@ function description(text) {
   return el("p", { className: "account-description", id: "account-description" }, text);
 }
 
-export function createAccountUI({ invoke, showSettings }) {
+export function createAccountUI({ invoke, showSettings, showSubscriptions }) {
   const anchor = el("div", { className: "account-control" });
   const menu = document.querySelector("#account-menu");
   const dialog = document.querySelector("#account-dialog");
@@ -98,6 +98,7 @@ export function createAccountUI({ invoke, showSettings }) {
   let loaded = false;
   let toastTimer;
   let trigger;
+  let returnFocusId;
 
   const copy = () => accountMessages[language];
   const translatedError = error => {
@@ -189,6 +190,10 @@ export function createAccountUI({ invoke, showSettings }) {
 
   function selectAction(key) {
     dismissMenu();
+    if (key === "billing") {
+      showSubscriptions();
+      return;
+    }
     if (key === "settings" || key === "appearance" || key === "language") {
       showSettings({ appearance: "preference-theme", language: "preference-language" }[key]);
       return;
@@ -233,7 +238,10 @@ export function createAccountUI({ invoke, showSettings }) {
   dialog.addEventListener("close", () => {
     if (!dialog.open) {
       dialog.replaceChildren();
-      keepFocusOnTrigger();
+      const opener = returnFocusId && document.getElementById(returnFocusId);
+      returnFocusId = null;
+      if (opener) opener.focus();
+      else keepFocusOnTrigger();
     }
   });
 
@@ -392,19 +400,6 @@ export function createAccountUI({ invoke, showSettings }) {
     return [form];
   }
 
-  function billingView(t) {
-    const expires = account.expires
-      ? el("time", { datetime: account.expires },
-        new Intl.DateTimeFormat(language, { dateStyle: "long", timeStyle: "short" }).format(new Date(account.expires)))
-      : t.noExpiration;
-    return [
-      description(t.billingHint),
-      el("dl", { className: "account-data" }, dataRow(t.plan, account.plan || t.planUnknown), dataRow(t.expires, expires)),
-      el("p", { className: "account-inline-note" }, accountIcon("info"), t.noPaidProduct),
-      accountButton(t.activate, "key-round", { kind: "primary", onClick: () => openView("activate") })
-    ];
-  }
-
   function activationView(t) {
     const license = field(t.license, {
       id: "account-license", inputType: "textarea", rows: 4, required: true, autofocus: true,
@@ -524,7 +519,7 @@ export function createAccountUI({ invoke, showSettings }) {
     const t = copy();
     const views = {
       login: () => credentials(t, false), register: () => credentials(t, true), profile: () => profileView(t),
-      security: () => securityView(t), billing: () => billingView(t), activate: () => activationView(t),
+      security: () => securityView(t), activate: () => activationView(t),
       devices: () => devicesView(t), deactivate: () => deactivateView(t), support: () => supportView(t),
       about: () => aboutView(t)
     };
@@ -539,7 +534,7 @@ export function createAccountUI({ invoke, showSettings }) {
       ...content.filter(Boolean)
     );
     if (!dialog.open) {
-      keepFocusOnTrigger();
+      if (!returnFocusId) keepFocusOnTrigger();
       dialog.showModal();
     } else {
       (dialog.querySelector("[autofocus]") ?? dialog.querySelector("#account-dialog-title"))?.focus();
@@ -547,6 +542,10 @@ export function createAccountUI({ invoke, showSettings }) {
   }
 
   return {
+    openActivation(opener) {
+      returnFocusId = opener;
+      openView("activate");
+    },
     render(nextLanguage) {
       dismissMenu();
       language = nextLanguage;

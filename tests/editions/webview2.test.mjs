@@ -14,7 +14,8 @@ test("direct edition check on the Windows validation WebView2", {
   assert.equal(url.protocol, "http:");
   assert.equal(url.hostname, "127.0.0.1");
   assert(url.port && !url.username && !url.password, "Expected an isolated loopback CDP endpoint");
-  assert(["Free", "Plus", "Professional"].includes(scenario), "Set SYSTEMWORKS_TEST_EDITION to the expected edition");
+  const names = ["Free", "Standard", "Advanced", "Professional", "Business Standard", "Business Premium", "Enterprise"];
+  assert(names.includes(scenario), "Set SYSTEMWORKS_TEST_EDITION to the expected edition");
   const { chromium } = require("@playwright/test");
   const browser = await chromium.connectOverCDP(url.origin, { timeout: 5000 });
   try {
@@ -41,14 +42,15 @@ test("direct edition check on the Windows validation WebView2", {
     assert.equal(state.edition, scenario);
     assert(Array.isArray(state.features));
     if (scenario === "Free") {
-      assert.deepEqual(state.features, []);
+      assert.deepEqual([...state.features].sort(), ["diagnostics.basic", "repairs.guided"]);
       assert.equal(result.sample.denied, "edition_required");
       assert.equal(result.snapshot.denied, "edition_required");
     } else {
-      assert(state.features.includes("performance_sample"));
-      assert(state.features.includes("dns_repair"));
-      assert.equal(state.features.includes("advanced_correlation"), scenario === "Professional");
-      assert(state.features.includes("optimization_snapshot"));
+      assert(state.features.includes("monitoring.session"));
+      assert(state.features.includes("repairs.dns"));
+      assert.equal(state.features.includes("diagnostics.advanced"), names.indexOf(scenario) >= 3);
+      assert.equal(state.features.includes("monitoring.background"), names.indexOf(scenario) >= 2);
+      assert(state.features.includes("optimization.snapshot"));
       const snapshot = result.snapshot.value;
       assert(snapshot, result.snapshot.denied ?? "Missing native process snapshot");
       assert(Number.isInteger(snapshot.readable) && snapshot.readable >= 0);

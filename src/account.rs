@@ -44,6 +44,12 @@ const MAX_STORE: usize = 16 * 1024 * 1024;
 const MAX_SEALED: usize = MAX_STORE + 64 * 1024;
 const ACCOUNT_FILE: &str = "accounts.dpapi";
 const MAX_USERS: usize = 32;
+
+/// The versioned public price catalog accompanies account state. It grants no rights.
+pub fn commercial_catalog() -> Value {
+    serde_json::from_str(include_str!("../commercial/plans.json"))
+        .expect("valid SystemWorks price catalog")
+}
 const FAILURE_LIMIT: u8 = 5;
 const DELAY_SECONDS: u64 = 60;
 
@@ -118,12 +124,12 @@ fn pin_dir(path: &Path) -> Result<File> {
 
 // DPAPI's default scope is the current Windows user. The filesystem ACL can also
 // grant other local identities read access to the user's application data directory.
-enum Protection {
+pub(crate) enum Protection {
     Seal,
     Open,
 }
 
-fn protect(bytes: &mut [u8], operation: Protection) -> Result<Vec<u8>> {
+pub(crate) fn protect(bytes: &mut [u8], operation: Protection) -> Result<Vec<u8>> {
     let input = CRYPT_INTEGER_BLOB {
         cbData: u32::try_from(bytes.len()).map_err(|_| STORE_ERROR)?,
         pbData: bytes.as_mut_ptr(),

@@ -117,6 +117,9 @@ def check_recipe(root, source):
             elif command == "icon":
                 if payload_path(literal_argument(arguments)).casefold() != "icons/icon.ico":
                     raise ValueError("unexpected source for installer icon")
+            elif command == "deleteregvalue":
+                if in_section or arguments != r'HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SystemWorksBackground"':
+                    raise ValueError("unexpected startup value removal")
             elif command in NSIS_COMMANDS or (command.endswith(":") and not arguments):
                 continue
             else:

@@ -1,0 +1,180 @@
+/* Section atmospheres. These scenes use only local CSS and the existing UI data.
+   The page's data-route is also a stable hook for optional low-cost 3D scenes. */
+.page[data-route="diagnostics"] { --scene: #5cf2e5; --scene-rgb: 92 242 229; --scene-deep: #0d4359; }
+.page[data-route="repairs"] { --scene: #ffbb79; --scene-rgb: 255 187 121; --scene-deep: #6c2d24; }
+.page[data-route="recovery"] { --scene: #ffca8f; --scene-rgb: 255 202 143; --scene-deep: #683b26; }
+.page[data-route="hardware"] { --scene: #7dbdff; --scene-rgb: 125 189 255; --scene-deep: #213f83; }
+.page[data-route="optimization"] { --scene: #c4a5ff; --scene-rgb: 196 165 255; --scene-deep: #52317f; }
+.page[data-route="gaming"] { --scene: #ff81c5; --scene-rgb: 255 129 197; --scene-deep: #79315e; }
+.page[data-route="monitoring"] { --scene: #77e7d7; --scene-rgb: 119 231 215; --scene-deep: #195862; }
+.page[data-route="history"], .page[data-route="report"] { --scene: #95b6ff; --scene-rgb: 149 182 255; --scene-deep: #344f8c; }
+.page[data-route="subscriptions"] { --scene: #eea6ff; --scene-rgb: 238 166 255; --scene-deep: #70368c; }
+.page[data-route="settings"] { --scene: #adbbdd; --scene-rgb: 173 187 221; --scene-deep: #414a73; }
+
+.page[data-route]:not([data-route="overview"]) {
+  position: relative;
+  isolation: isolate;
+}
+.page[data-route]:not([data-route="overview"])::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: min(560px, 70vh);
+  background:
+    radial-gradient(ellipse 40% 48% at 77% 15%, rgb(var(--scene-rgb) / .13), transparent 80%),
+    radial-gradient(ellipse 50% 44% at 22% 40%, rgb(var(--scene-rgb) / .07), transparent 82%);
+  mask-image: linear-gradient(#000 5%, transparent 100%);
+  pointer-events: none;
+  content: "";
+}
+.page[data-route]:not([data-route="overview"]) > .page-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 208px;
+  padding: clamp(24px, 3vw, 42px);
+  align-items: flex-end;
+  border: 1px solid rgb(var(--scene-rgb) / .37);
+  border-radius: 25px;
+  background:
+    radial-gradient(ellipse 52% 100% at 78% 23%, rgb(var(--scene-rgb) / .2), transparent 88%),
+    radial-gradient(ellipse 45% 110% at 98% 100%, var(--scene-deep), transparent 92%),
+    linear-gradient(114deg, #230d3c 8%, #231342 60%, #17132f);
+  box-shadow: inset 0 1px 0 #ffffff26, 0 18px 38px #10022545;
+  color: #fff9ff;
+}
+.page[data-route]:not([data-route="overview"]) > .page-heading::before {
+  position: absolute;
+  z-index: -1;
+  top: -178px;
+  right: -15px;
+  width: clamp(320px, 45vw, 620px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(var(--scene-rgb) / .4);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(var(--scene-rgb) / .2) 0 1.5%, transparent 2.2%),
+    radial-gradient(circle, transparent 24%, rgb(var(--scene-rgb) / .08) 25%, transparent 26%, transparent 43%, rgb(var(--scene-rgb) / .18) 43.5%, transparent 44.5%),
+    repeating-conic-gradient(from 17deg, rgb(var(--scene-rgb) / .25) 0deg 1deg, transparent 1.2deg 16deg);
+  box-shadow: inset 0 0 70px rgb(var(--scene-rgb) / .06), 0 0 90px rgb(var(--scene-rgb) / .05);
+  opacity: .8;
+  transform: rotate(-9deg);
+  animation: sceneOrbit 28s ease-in-out infinite alternate;
+  pointer-events: none;
+  content: "";
+}
+.page[data-route]:not([data-route="overview"]) > .page-heading::after {
+  position: absolute;
+  inset: auto 10% 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--scene), transparent);
+  box-shadow: 0 0 26px var(--scene);
+  pointer-events: none;
+  content: "";
+}
+.page[data-route]:not([data-route="overview"]) > .page-heading > * { position: relative; z-index: 1; }
+.page[data-route]:not([data-route="overview"]) > .page-heading h1 {
+  max-width: 20ch;
+  color: #fff9ff;
+  font-size: clamp(31px, 3.4vw, 49px);
+  line-height: 1.07;
+  letter-spacing: -.055em;
+}
+.page[data-route]:not([data-route="overview"]) > .page-heading p {
+  max-width: 55ch;
+  margin-top: 10px;
+  color: #e1d5ea;
+  font-size: 13px;
+}
+.page[data-route]:not([data-route="overview"]) > .page-heading .button.primary {
+  border-color: rgb(var(--scene-rgb) / .62);
+  background: linear-gradient(112deg, var(--scene-deep), rgb(var(--scene-rgb) / .55));
+  box-shadow: inset 0 1px 0 #ffffff4a, 0 9px 28px rgb(var(--scene-rgb) / .18);
+}
+.page[data-route]:not([data-route="overview"]) > .card,
+.page[data-route]:not([data-route="overview"]) > .center-stack > .card,
+.page[data-route]:not([data-route="overview"]) .center-panel {
+  border-color: color-mix(in srgb, var(--scene) 20%, var(--line));
+}
+.page[data-route]:not([data-route="overview"]) > .card:hover,
+.page[data-route]:not([data-route="overview"]) .center-panel:hover {
+  border-color: color-mix(in srgb, var(--scene) 34%, var(--line));
+}
+.page[data-route]:not([data-route="overview"]) .section-head .icon,
+.page[data-route]:not([data-route="overview"]) .center-label { color: var(--scene); }
+.page[data-route]:not([data-route="overview"]) .chart-marker,
+.page[data-route]:not([data-route="overview"]) .chart-dot { color: var(--scene); }
+.hardware-stage:empty { display: none; }
+.hardware-stage:not(:empty) {
+  position: relative;
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--scene) 34%, var(--line));
+  border-radius: 24px;
+  background: radial-gradient(ellipse 70% 110% at 52% 34%, #517dc345, transparent 75%), #101b38;
+  box-shadow: inset 0 1px 0 #ffffff2b, 0 18px 44px #090a2e40;
+}
+
+/* Each function has an instantly recognizable material language. */
+.page[data-route="diagnostics"] > .page-heading {
+  background:
+    repeating-linear-gradient(100deg, transparent 0 38px, #72e7e907 39px 40px),
+    radial-gradient(ellipse 60% 100% at 83% 37%, #40d8d54e, transparent 80%),
+    linear-gradient(112deg, #132c46, #163657 58%, #112438);
+}
+.page[data-route="repairs"] > .page-heading,
+.page[data-route="recovery"] > .page-heading {
+  background:
+    repeating-linear-gradient(145deg, transparent 0 21px, #ffc29008 22px 23px),
+    radial-gradient(ellipse 62% 95% at 83% 30%, #d8754157, transparent 75%),
+    linear-gradient(108deg, #332137, #4c293a 54%, #231b2e);
+}
+.page[data-route="hardware"] > .page-heading {
+  background:
+    linear-gradient(90deg, #6db6ff0b 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(#6db6ff0b 1px, transparent 1px) 0 0 / 26px 26px,
+    radial-gradient(ellipse 58% 108% at 84% 24%, #4e7cda57, transparent 78%),
+    linear-gradient(112deg, #182a50, #1c3264 62%, #151f41);
+}
+.page[data-route="optimization"] > .page-heading {
+  background:
+    radial-gradient(ellipse 53% 96% at 80% 24%, #ab6bfa5c, transparent 78%),
+    linear-gradient(112deg, #3b185d, #4f2874 60%, #281544);
+}
+.page[data-route="gaming"] > .page-heading {
+  background:
+    radial-gradient(ellipse 64% 93% at 86% 16%, #e549a165, transparent 78%),
+    linear-gradient(113deg, #371540, #6e2057 62%, #2d183d);
+}
+.page[data-route="monitoring"] > .page-heading {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 48px, #96f2e70a 49px 50px),
+    radial-gradient(ellipse 56% 94% at 86% 25%, #41bfa861, transparent 80%),
+    linear-gradient(110deg, #142e42, #1e4656 58%, #15233b);
+}
+.page[data-route="subscriptions"] > .page-heading {
+  background:
+    radial-gradient(ellipse 60% 110% at 85% 20%, #c16bdb5a, transparent 82%),
+    linear-gradient(112deg, #35144c, #57306e 65%, #2a1741);
+}
+
+@keyframes sceneOrbit {
+  from { transform: translate3d(0, 0, 0) rotate(-9deg); }
+  to { transform: translate3d(-11px, 11px, 0) rotate(10deg); }
+}
+@media (max-width: 850px) {
+  .page[data-route]:not([data-route="overview"]) > .page-heading { min-height: 162px; padding: 24px; }
+  .page[data-route]:not([data-route="overview"]) > .page-heading::before { right: -125px; top: -135px; opacity: .5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page[data-route]:not([data-route="overview"]) > .page-heading::before { animation: none; }
+}
+:root[data-reduce-motion="true"] .page[data-route]:not([data-route="overview"]) > .page-heading::before { animation: none; }
+@media (forced-colors: active) {
+  .page[data-route]:not([data-route="overview"]) > .page-heading { background: Canvas; border-color: CanvasText; color: CanvasText; }
+  .page[data-route]:not([data-route="overview"]) > .page-heading h1,
+  .page[data-route]:not([data-route="overview"]) > .page-heading p { color: CanvasText; }
+  .page[data-route]:not([data-route="overview"]) > .page-heading::before,
+  .page[data-route]:not([data-route="overview"]) > .page-heading::after { display: none; }
+}

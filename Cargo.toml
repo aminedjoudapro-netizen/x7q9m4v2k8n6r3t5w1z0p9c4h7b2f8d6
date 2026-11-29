@@ -14,7 +14,8 @@ path = "src/main.rs"
 tauri-build = "=2.7.4"
 
 [dependencies]
-tauri = { version = "=2.12.5", features = ["custom-protocol"] }
+systemworks-correlation = { path = "crates/correlation", version = "=0.1.0" }
+tauri = { version = "=2.12.5", features = ["custom-protocol", "tray-icon"] }
 serde_json = { version = "=1.0.154", features = ["float_roundtrip"] }
 ring = "=0.17.14"
 base64 = "=0.22.1"
@@ -22,7 +23,7 @@ png = "=0.18.1"
 serde = { version = "=1.0.229", features = ["derive"] }
 time = {version = "=0.3.55", features = ["formatting","parsing"]}
 sha2 = "=0.10.9"
-windows-sys = {version = "=0.61.2", features = ["Win32_Foundation","Win32_System_EventLog","Win32_System_Services","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_Devices_DeviceAndDriverInstallation","Win32_Security","Win32_Security_Authorization","Win32_Security_Cryptography","Win32_UI_Shell","Win32_System_Com","Win32_System_SystemInformation","Win32_System_Threading","Win32_System_Registry","Win32_Storage_FileSystem","Win32_Graphics_Gdi","Win32_System_Power","Win32_System_Performance","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus"]}
+windows-sys = {version = "=0.61.2", features = ["Win32_System_IO","Win32_System_Ioctl","Win32_Foundation","Win32_System_EventLog","Win32_System_Services","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_Devices_DeviceAndDriverInstallation","Win32_Security","Win32_Security_Authorization","Win32_Security_Cryptography","Win32_UI_Shell","Win32_System_Com","Win32_System_SystemInformation","Win32_System_Threading","Win32_System_Registry","Win32_Storage_FileSystem","Win32_Graphics_Gdi","Win32_System_Power","Win32_System_Performance","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus"]}
 
 [profile.release]
 strip = true

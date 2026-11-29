@@ -1,7 +1,12 @@
 import { centerView } from "./centers.js";
+import { subscriptionsTitle, subscriptionView } from "./subscriptions.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
+import { monitoringPanel } from "./monitoring.js";
 import { createAccountUI } from "./account.js";
-import { gauge, icon } from "./icons.js";
+import { gauge, icon, scopeArtwork } from "./icons.js";
+import { mountGraphics } from "./graphics.js";
+import { decorateMetricCards } from "./hardware-art.js";
+import { mountAmbient } from "./ambient.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
@@ -17,6 +22,7 @@ const repairDialog = document.querySelector("#repair-dialog");
 const status = document.querySelector("#status");
 const toast = document.querySelector("#toast");
 const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+let ambientScene = null;
 const preferenceKey = "systemworks-ui-v1";
 const routes = [
   { key: "overview", symbol: "overview", group: "systemNav", view: overview },
@@ -24,6 +30,7 @@ const routes = [
   { key: "hardware", symbol: "hardware", group: "systemNav", view: hardware },
   { key: "history", symbol: "history", group: "toolsNav", view: history },
   { key: "recovery", symbol: "recovery", group: "toolsNav", view: recovery },
+  { key: "subscriptions", symbol: "credit-card", group: "systemNav", view: subscriptions },
   { key: "settings", symbol: "settings", group: "footer", view: settings }
 ];
 const centerLabels = {
@@ -31,9 +38,12 @@ const centerLabels = {
   en: {repairs:"Repair center",optimization:"Optimization",monitoring:"Monitoring",gaming:"Gaming analysis"}
 };
 let activeFeatures = [];
+let accountSnapshot;
+let accountLoading = true;
 for (const [key, symbol] of Object.entries({repairs:"shield", optimization:"cpu", monitoring:"hardware", gaming:"overview"})) {
   routes.push({ key, symbol, group:"toolsNav", view: () => centerView({
-    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show
+    route:key, lang:preferences.language, features:activeFeatures, invoke, report:state.reports[0],show,
+    trial: accountSnapshot?.trial, reloadAccount
   }) });
 }
 const views = new Map(routes.map(({ key, view }) => [key, view]));
@@ -63,7 +73,8 @@ function readPreferences() {
     language: saved.language === "en" ? "en" : "fr",
     theme: ["dark", "light", "system"].includes(saved.theme) ? saved.theme : "dark",
     collapsed: saved.collapsed === true,
-    reduceMotion: saved.reduceMotion === true
+    reduceMotion: saved.reduceMotion === true,
+    graphicsQuality: ["auto", "high", "low", "off"].includes(saved.graphicsQuality) ? saved.graphicsQuality : "auto"
   };
 }
 
@@ -71,26 +82,35 @@ const preferences = readPreferences();
 let accountName = "";
 const accountUI = createAccountUI({
   async invoke(command, args) {
-    const account = await invoke(command, args);
-    const nextFeatures = Array.isArray(account?.features) ? account.features : [];
-    const accessChanged = nextFeatures.length !== activeFeatures.length ||
-      nextFeatures.some(feature => !activeFeatures.includes(feature));
-    activeFeatures = nextFeatures;
-    if (accessChanged && Object.hasOwn(centerLabels[preferences.language], state.route)) render();
-    accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
-    const welcome = document.getElementById("dashboard-welcome");
-    if (welcome) welcome.textContent = welcomeText();
-    return account;
+    try {
+      const account = await invoke(command, args);
+      const nextFeatures = Array.isArray(account?.features) ? account.features : [];
+      const accessChanged = nextFeatures.length !== activeFeatures.length ||
+        nextFeatures.some(feature => !activeFeatures.includes(feature)) ||
+        accountSnapshot?.trial?.status !== account?.trial?.status;
+      accountSnapshot = account;
+      activeFeatures = nextFeatures;
+      accountName = account?.signedIn === true && typeof account.name === "string" ? account.name.trim() : "";
+      if (accessChanged && Object.hasOwn(centerLabels[preferences.language], state.route)) render();
+      const welcome = document.getElementById("dashboard-welcome");
+      if (welcome) welcome.textContent = welcomeText();
+      return account;
+    } finally {
+      accountLoading = false;
+      if (state.route === "subscriptions") render();
+    }
   },
   showSettings: fieldId => {
     show("settings", null, !fieldId);
     if (fieldId) document.getElementById(fieldId)?.focus();
-  }
+  },
+  showSubscriptions: () => show("subscriptions")
 });
 const state = {
   route: "overview", reports: [], report: null, recovery: null,
   activity: "initialize", error: null, toastTimer: null, toastKey: null
 };
+let hardwareScene = null;
 
 function invoke(command, args) {
   const core = window.__TAURI__?.core;
@@ -99,7 +119,19 @@ function invoke(command, args) {
 }
 
 function copy() {
-  return {...languages[preferences.language], ...centerLabels[preferences.language]};
+  return {...languages[preferences.language], ...centerLabels[preferences.language],
+    subscriptions: subscriptionsTitle(preferences.language)};
+}
+
+function reloadAccount() {
+  accountLoading = true;
+  if (state.route === "subscriptions") render();
+  return accountUI.load();
+}
+
+function subscriptions() {
+  return subscriptionView({ language: preferences.language, account: accountSnapshot, loading: accountLoading,
+    retry: reloadAccount, show, activate: accountUI.openActivation });
 }
 
 function welcomeText() {
@@ -118,6 +150,14 @@ function reportSnippet(entry, key, fallback = "") {
 function setTheme() {
   const theme = preferences.theme === "system" ? (scheme.matches ? "dark" : "light") : preferences.theme;
   document.documentElement.dataset.theme = theme;
+}
+
+function syncAmbient() {
+  const enabled = ["auto", "high"].includes(preferences.graphicsQuality) &&
+    !preferences.reduceMotion && document.documentElement.dataset.theme === "dark" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (enabled && !ambientScene) ambientScene = mountAmbient();
+  else if (!enabled && ambientScene) { ambientScene.destroy(); ambientScene = null; }
 }
 
 function changePreference(key, value, focusId) {
@@ -247,14 +287,10 @@ function sidebarUI(t) {
 
 function toolbarUI(t) {
   const isCollapsed = preferences.collapsed;
-  const location = state.route === "report" ? t.history : t[state.route];
   const toggle = button(isCollapsed ? t.expandSidebar : t.collapseSidebar, "panel", toggleSidebar,
     { kind: "quiet", iconOnly: true, id: "sidebar-toggle", "aria-pressed": isCollapsed ? "true" : "false" });
   toolbar.replaceChildren(
     toggle,
-    el("div", { className: "toolbar-trail" },
-      el("span", {}, "SystemWorks"), icon("chevron", 13), el("strong", {}, location)
-    ),
     el("button", { type: "button", className: "search-trigger", title: "Ctrl+K", "aria-label": t.search,
       "aria-keyshortcuts": "Control+k", onClick: openSearch },
       icon("search", 17), el("span", {}, t.search), el("kbd", { "aria-hidden": "true" }, "Ctrl K")
@@ -268,10 +304,35 @@ function heading(title, subtitle, action) {
     el("div", {}, el("h1", { tabindex: -1 }, title), el("p", {}, subtitle)), action);
 }
 
+let scanLevel = "standard";
+const scanGroups = new Set(["services", "network"]);
 function scanButton(t, kind = "primary") {
   const scanning = state.activity === "scan";
-  return button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
-    { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null });
+  const fr = preferences.language === "fr";
+  const deep = activeFeatures.includes("diagnostics.deep");
+  const full = activeFeatures.includes("diagnostics.advanced");
+  if (!full && ["full","custom"].includes(scanLevel)) scanLevel = "standard";
+  if (!deep && scanLevel === "deep") scanLevel = "standard";
+  const picker = el("select", {"aria-label": fr ? "Niveau d’analyse" : "Scan level", disabled: state.activity !== null},
+    el("option", {value:"quick"}, fr ? "Rapide" : "Quick"),
+    el("option", {value:"standard"}, "Standard"),
+    deep ? el("option", {value:"deep"}, fr ? "Approfondie" : "Deep") : null,
+    full ? el("option", {value:"full"}, fr ? "Complète" : "Full") : null,
+    full ? el("option", {value:"custom"}, fr ? "Personnalisée" : "Custom") : null);
+  picker.value = scanLevel;
+  const groups = el("fieldset", {hidden: scanLevel !== "custom"}, el("legend", {}, fr ? "Contrôles supplémentaires" : "Additional checks"));
+  for (const [key,label] of Object.entries({services:"Services",network:fr?"Réseau":"Network",events:fr?"Événements":"Events",devices:fr?"Périphériques":"Devices"})) {
+    const box = el("input", {type:"checkbox",checked:scanGroups.has(key)});
+    box.addEventListener("change", () => {
+      if (box.checked) scanGroups.add(key);
+      else if (scanGroups.size > 1) scanGroups.delete(key);
+      else box.checked = true;
+    });
+    groups.append(el("label", {},box,label));
+  }
+  picker.addEventListener("change", () => { scanLevel = picker.value; groups.hidden = scanLevel !== "custom"; });
+  return el("div", {className:"scan-actions"}, picker, groups, button(scanning ? t.scanRunning : t.scanNow, scanning ? "spin" : "diagnostic", runScan,
+    { kind: `${kind}${scanning ? " is-busy" : ""}`, disabled: state.activity !== null }));
 }
 
 function healthPanel(t, labels, report, rows) {
@@ -336,6 +397,7 @@ function dashboardCards(report, t) {
       target?.focus();
     }, { kind: "link", "aria-label": label + " · " + detailLabel }));
   }
+  decorateMetricCards(cards, report?.hardware, preferences.language);
   return cards;
 }
 
@@ -358,14 +420,28 @@ function incidentsPanel(t, report, rows) {
   );
 }
 
+function repairAction(report) {
+  const fr = preferences.language === "fr";
+  if (state.recovery?.can_repair) {
+    return button(fr ? "Réparer l’historique" : "Repair history", "recovery", () => show("recovery"));
+  }
+  if (report?.diagnostics?.service_plan?.items?.length) return button(fr ? "Réparer les services" : "Repair services", "shield", () => show("repairs"));
+  if (!report?.diagnostics?.procedures?.some(row => row?.mode === "manual")) return null;
+  return button(fr ? "Voir les réparations guidées" : "View guided repairs", "shield", () => show("repairs"));
+}
 function overview(t) {
   const latest = state.reports[0];
   const rows = findings(latest);
   const labels = dashboardMessages[preferences.language];
   const attention = state.recovery && (state.recovery.can_repair || ["corrupt", "unrecoverable"].includes(state.recovery.state));
   const welcome = el("span", { id: "dashboard-welcome" }, welcomeText());
-  const header = heading(t.dashboardTitle, welcome, scanButton(t));
+  const header = heading(t.dashboardTitle, welcome, el("div", { className: "scan-actions" }, repairAction(latest), scanButton(t)));
   header.classList.add("dashboard-heading");
+  header.append(scopeArtwork());
+  const shortcutDescriptions = preferences.language === "fr"
+    ? { repairs: "Corriger avec contrôle", optimization: "Libérer les ressources", gaming: "Voir les performances" }
+    : { repairs: "Fix with checks", optimization: "Free up resources", gaming: "View performance" };
+  const shortcutIcons = { repairs: "shield", optimization: "cpu", gaming: "overview" };
   return [
     header,
     attention ? el("aside", { className: "notice caution" }, icon("warning"), el("strong", {}, t.repairNeeded),
@@ -374,7 +450,11 @@ function overview(t) {
       sectionHead(t.resources, button(t.hardwareLink, "arrow", () => show("hardware"), { kind: "link" })),
       el("div", { className: "dashboard-snapshot" }, healthPanel(t, labels, latest, rows), dashboardCards(latest, t))),
     el("div", {className:"dashboard-shortcuts"},
-      ["repairs","optimization","gaming"].map(key => button(t[key], "arrow", () => show(key), {kind:"secondary"}))),
+      ["repairs","optimization","gaming"].map(key => el("button", {
+        type: "button", className: `shortcut-card shortcut-${key}`, onClick: () => show(key)
+      }, el("span", {className:"shortcut-icon"}, icon(shortcutIcons[key], 21)),
+      el("span", {className:"shortcut-copy"}, el("strong", {}, t[key]), el("small", {}, shortcutDescriptions[key])),
+      icon("arrow", 18)))),
     el("div", { className: "dashboard-grid" },
       incidentsPanel(t, latest, rows),
       el("section", { className: "card panel dashboard-panel" },
@@ -383,11 +463,25 @@ function overview(t) {
   ];
 }
 
+function stabilityPanel(report) {
+  const evidence = report?.diagnostics?.stability;
+  if (!evidence) return null;
+  const fr = preferences.language === "fr";
+  const pairs = evidence.associations ?? [];
+  return el("section", {className:"card panel"}, sectionHead(fr ? "Arrêts et écrans bleus" : "Restarts and bug checks"),
+    el("p", {}, !evidence.available ? (fr ? "Journal indisponible." : "Event log unavailable.") :
+      (fr ? "Événements examinés sur sept jours" : "Events examined over seven days") + " · " + evidence.records),
+    evidence.available && !pairs.length ? el("p", {}, fr ? "Aucune association temporelle observée." : "No temporal association observed.") : null,
+    ...pairs.map(pair => el("p", {}, (fr ? "Proximité temporelle, confiance faible" : "Temporal proximity, low confidence") +
+      " · #" + pair.restart_record + " / #" + pair.bugcheck_record + " · " + pair.separation_ms + " ms")));
+}
+
 function diagnostics(t) {
   const report = state.reports[0];
   return [
-    heading(t.diagnostics, t.diagnosticsSubtitle, scanButton(t)),
+    heading(t.diagnostics, t.diagnosticsSubtitle, el("div", { className: "scan-actions" }, repairAction(report), scanButton(t))),
     report ? reportSummary(t, report) : null,
+    stabilityPanel(report),
     report ? diagnosticDetails(report, t, preferences.language)
       : el("section", { className: "card panel" }, emptyLine("diagnostic", t.diagnosticsEmpty))
   ];
@@ -404,12 +498,15 @@ function reportSummary(t, report) {
 
 function hardware(t) {
   const latest = state.reports[0];
+  const cards = metricCards(latest, t, preferences.language);
+  decorateMetricCards(cards, latest?.hardware, preferences.language);
   return [
     heading(t.hardware, t.hardwareSubtitle, scanButton(t)),
+    el("div", { id: "hardware-scene", className: "hardware-stage" }),
     el("section", { className: "resource-section" },
       sectionHead(t.resources, latest
         ? el("time", { className: "section-date", datetime: latest.timestamp }, dateLabel(latest.timestamp, preferences.language)) : null),
-      metricCards(latest, t, preferences.language)),
+      cards),
     componentDetails(latest, t, preferences.language),
     trendPanel(state.reports, t, preferences.language)
   ];
@@ -473,6 +570,11 @@ function selectPreference(key, choices) {
 function settings(t) {
   const lang = selectPreference("language", [["fr", "Français"], ["en", "English"]]);
   const theme = selectPreference("theme", [["dark", t.dark], ["light", t.light], ["system", t.system]]);
+  const fr = preferences.language === "fr";
+  const graphics = selectPreference("graphicsQuality", [
+    ["auto", fr ? "Automatique" : "Automatic"], ["high", fr ? "Élevée" : "High"],
+    ["low", fr ? "Économe" : "Low"], ["off", fr ? "Désactivée" : "Off"]
+  ]);
   const motion = el("input", { id: "preference-motion", type: "checkbox", checked: preferences.reduceMotion });
   motion.addEventListener("change", () => changePreference("reduceMotion", motion.checked, motion.id));
   return [
@@ -480,24 +582,39 @@ function settings(t) {
     el("section", { className: "card panel" }, sectionHead(t.appearance, null),
       preferenceRow(t.theme, t.themeDescription, theme),
       preferenceRow(t.interfaceLanguage, null, lang),
-      preferenceRow(t.animations, t.animationDescription, motion))
+      preferenceRow(fr ? "Qualité graphique" : "Graphics quality", null, graphics),
+      preferenceRow(t.animations, t.animationDescription, motion)),
+    monitoringPanel({ language: preferences.language, invoke, openPlans: () => show("subscriptions") })
   ];
 }
 
 function render() {
+  hardwareScene?.destroy();
+  hardwareScene = null;
   const t = copy();
   syncToast(t);
   document.documentElement.lang = preferences.language;
   document.documentElement.dataset.reduceMotion = String(preferences.reduceMotion);
+  document.documentElement.dataset.graphicsQuality = preferences.graphicsQuality;
   document.querySelector("#shell").classList.toggle("sidebar-collapsed", preferences.collapsed);
   document.querySelector("#skip-link").textContent = t.skip;
   setTheme();
+  syncAmbient();
+  page.dataset.route = state.route;
   sidebarUI(t);
   toolbarUI(t);
   const body = views.get(state.route)(t);
   page.replaceChildren(...[body[0], errorBanner(t),
     state.activity === "initialize" ? el("p", { className: "notice initial-info", role: "status" }, icon("spin", 17), t.initializing) : null,
     ...body.slice(1)].filter(Boolean));
+  const hardwareStage = page.querySelector("#hardware-scene");
+  if (hardwareStage && preferences.graphicsQuality !== "off") {
+    hardwareScene = mountGraphics(hardwareStage, {
+      quality: preferences.graphicsQuality,
+      data: state.reports[0]?.hardware,
+      language: preferences.language
+    });
+  }
 }
 
 function normalize(text) {
@@ -627,7 +744,7 @@ async function runScan() {
   status.textContent = copy().scanStartStatus;
   render();
   try {
-    const report = await invoke("scan");
+    const report = await invoke("scan", { level: scanLevel, groups: scanLevel === "custom" ? [...scanGroups] : [] });
     if (!isReport(report)) throw new Error(copy().renderError);
     state.reports = [report, ...state.reports.filter(item => item.timestamp !== report.timestamp)];
     notify("scanSuccess");
@@ -679,7 +796,7 @@ async function repairHistory() {
   }
 }
 
-scheme.addEventListener("change", setTheme);
+scheme.addEventListener("change", () => { setTheme(); syncAmbient(); });
 document.addEventListener("keydown", event => {
   if (event.ctrlKey && event.key.toLowerCase() === "k" && !repairDialog.open && !searchDialog.open && !accountUI.hasOpenDialog()) {
     event.preventDefault();

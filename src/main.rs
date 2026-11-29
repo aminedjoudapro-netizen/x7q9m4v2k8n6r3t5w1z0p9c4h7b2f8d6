@@ -8,6 +8,8 @@ use std::{
 };
 use systemworks::{account::Accounts, licensing, recovery::Store};
 use tauri::Manager;
+mod monitoring_desktop;
+use monitoring_desktop::{DesktopMonitor, Request as MonitoringRequest};
 
 // Tauri can dispatch multiple read commands concurrently. Serialize short disk operations
 // inside this process while preserving the filesystem lock against external writers.
@@ -46,8 +48,11 @@ async fn background<T: Send + 'static>(
 }
 
 #[tauri::command]
-async fn scan(app: tauri::AppHandle) -> Result<Value, String> {
+async fn scan(app: tauri::AppHandle, level: Option<String>, groups: Option<Vec<String>>) -> Result<Value, String> {
     let dir = data(&app)?;
+    let level = level.unwrap_or_else(|| "standard".into());
+    if matches!(level.as_str(), "full" | "custom") { systemworks::entitlements::require(&device_store(&app)?, "diagnostics.advanced")?; }
+    if level == "deep" { systemworks::entitlements::require(&device_store(&app)?, "diagnostics.deep")?; }
     if SCANNING
         .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
         .is_err()
@@ -56,7 +61,7 @@ async fn scan(app: tauri::AppHandle) -> Result<Value, String> {
     }
     background(move || {
         let _guard = ScanGuard;
-        let report = systemworks::collect()?;
+        let report = systemworks::collect_with(&level, &groups.unwrap_or_default())?;
         with_store(&dir, |store| store.append(report.clone()))?;
         Ok(report)
     })
@@ -94,19 +99,46 @@ fn device_store(app:&tauri::AppHandle)->Result<PathBuf,String> {
 async fn optimization_snapshot(app:tauri::AppHandle)->Result<Value,String>{
     let dir=device_store(&app)?;
     background(move ||{
-        systemworks::entitlements::require(&dir,"optimization_snapshot")?;
+        systemworks::entitlements::require(&dir,"optimization.snapshot")?;
         systemworks::process_pressure::snapshot()
     }).await
 }
 
 #[tauri::command]
-async fn performance_sample(app:tauri::AppHandle)->Result<Value,String>{
+async fn performance_sample(app:tauri::AppHandle, scope:Option<String>)->Result<Value,String>{
     static SAMPLING: Mutex<()> = Mutex::new(());
     let dir=device_store(&app)?;
+    let feature=match scope.as_deref(){
+        None | Some("monitoring") => "monitoring.session",
+        Some("gaming") => "gaming.session",
+        _ => return Err("performance_invalid_scope".into()),
+    };
     background(move ||{
         let _guard=SAMPLING.try_lock().map_err(|_|"sample_busy")?;
-        systemworks::entitlements::require(&dir,"performance_sample")?;
-        Ok(systemworks::performance_sample::sample())
+        systemworks::entitlements::require(&dir,feature)?;
+        let result=systemworks::performance_sample::sample();
+        systemworks::entitlements::require(&dir,feature)?;
+        Ok(result)
+    }).await
+}
+
+#[tauri::command]
+async fn cleanup_staging(app:tauri::AppHandle,file:Option<String>,hash:Option<String>,confirmed:Option<bool>)->Result<Value,String>{
+    let device=device_store(&app)?;
+    let storage=data(&app)?;
+    background(move || {
+        systemworks::entitlements::require(&device,"optimization.cleanup")?;
+        with_store(&storage,|store|store.cleanup(file.as_deref(), hash.as_deref().unwrap_or(""), confirmed==Some(true)))
+    }).await
+}
+#[tauri::command]
+async fn service_repair(app:tauri::AppHandle,service:String,exit:u32,confirmed:bool)->Result<Value,String>{
+    static SERVICE_GATE: Mutex<()> = Mutex::new(());
+    let dir=device_store(&app)?;
+    background(move || {
+        let _guard=SERVICE_GATE.try_lock().map_err(|_|"repair_busy")?;
+        systemworks::entitlements::require(&dir,"repairs.services")?;
+        systemworks::service_repair::execute(&service,exit,confirmed)
     }).await
 }
 
@@ -117,9 +149,20 @@ async fn dns_repair(app:tauri::AppHandle,confirmed:bool)->Result<Value,String>{
     let dir=device_store(&app)?;
     background(move ||{
         let _guard=REPAIR.try_lock().map_err(|_|"repair_busy")?;
-        systemworks::entitlements::require(&dir,"dns_repair")?;
+        systemworks::entitlements::require(&dir,"repairs.dns")?;
         systemworks::dns_repair::repair(confirmed)
     }).await
+}
+
+#[tauri::command]
+async fn monitoring(app: tauri::AppHandle, request: MonitoringRequest) -> Result<Value, String> {
+    background(move || app.try_state::<DesktopMonitor>().ok_or("monitoring_unavailable")?.request(&app, request)).await
+}
+
+#[tauri::command]
+async fn trial(app: tauri::AppHandle, request: Value) -> Result<Value, String> {
+    let dir=device_store(&app)?;
+    background(move || systemworks::entitlements::trial(&dir,&request)).await
 }
 
 #[tauri::command]
@@ -163,17 +206,37 @@ async fn account(app: tauri::AppHandle, request: Value) -> Result<Value, String>
         };
         let fields = state.as_object_mut().ok_or("account_invalid_state")?;
         fields.insert("edition".into(), Value::from(systemworks::entitlements::edition(&device["plan"])));
-        fields.insert("features".into(),serde_json::json!(systemworks::entitlements::features(&device["plan"])));
+        fields.insert("features".into(),serde_json::json!(systemworks::entitlements::effective_features(&device)));
         for key in ["plan","deviceId","devices","expires"] {
             fields.insert(key.into(),device.get(key).ok_or("license-invalid")?.clone());
         }
         fields.insert("version".into(), Value::from(env!("CARGO_PKG_VERSION")));
+        fields.insert("catalog".into(), systemworks::account::commercial_catalog());
+        fields.insert("planFeatures".into(), systemworks::entitlements::plan_features());
+        fields.insert("trial".into(), device.get("trial").cloned().unwrap_or(Value::Null));
+        fields.insert("licenseHistory".into(), device.get("licenseHistory").cloned().unwrap_or_else(||serde_json::json!([])));
+        fields.insert("licenseStatus".into(), device.get("licenseStatus").cloned().unwrap_or(Value::Null));
         Ok(state)
     }).await
 }
 
 fn main() {
     tauri::Builder::default()
+        .setup(|app| {
+            let validation = std::env::args_os().any(|arg| arg == "--validation-profile");
+            let at_login = !validation && std::env::args_os().any(|arg| arg == "--monitor-at-login");
+            let device = device_store(app.handle()).map_err(std::io::Error::other)?;
+            DesktopMonitor::setup(app.handle(), device, validation, at_login)
+        })
+        .on_window_event(|window,event| {
+            if window.label() == "main"
+                && let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && let Some(state) = window.try_state::<DesktopMonitor>()
+                && state.hide_on_close(window.app_handle())
+            {
+                api.prevent_close();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             scan,
             history,
@@ -182,8 +245,19 @@ fn main() {
             performance_sample,
             optimization_snapshot,
             dns_repair,
-            account
+            service_repair,
+            cleanup_staging,
+            account,
+            monitoring,
+            trial,
         ])
-        .run(tauri::generate_context!())
-        .expect("SystemWorks desktop runtime");
+        .build(tauri::generate_context!())
+        .expect("SystemWorks desktop runtime")
+        .run(|app,event| {
+            if matches!(event,tauri::RunEvent::Exit)
+                && let Some(state)=app.try_state::<DesktopMonitor>()
+            {
+                state.shutdown();
+            }
+        });
 }

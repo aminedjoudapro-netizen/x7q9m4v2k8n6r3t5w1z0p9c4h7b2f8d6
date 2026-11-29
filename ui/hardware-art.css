@@ -1,0 +1,211 @@
+/* Four local, layered hardware illustrations. No image, WebGL, or external asset. */
+.metric.metric-illustrated,
+.dashboard-snapshot .metric.metric-illustrated {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 15px 17px 12px;
+  min-height: 184px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.metric-illustrated .metric-heading { position: relative; z-index: 3; gap: 8px; }
+.metric-illustrated .metric-heading .tile-icon { width: 29px; height: 29px; border-radius: 9px; }
+.metric-illustrated .metric-heading h3 { font-size: 13px; }
+.metric-illustrated .metric-detail { position: relative; z-index: 3; width: 100%; margin-top: auto; }
+.dashboard-snapshot .metric-illustrated .metric-detail { display: none; }
+.metric-illustrated > .button.link { position: relative; z-index: 4; align-self: flex-start; margin-top: 2px; }
+.hva-stage {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 113px;
+  width: calc(100% + 14px);
+  min-height: 113px;
+  margin: 2px -7px 0;
+  overflow: visible;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse 53% 112% at 85% 48%, color-mix(in srgb, var(--metric-color) 26%, transparent), transparent 74%),
+    linear-gradient(90deg, transparent 2%, color-mix(in srgb, var(--metric-color) 6%, transparent) 70%, transparent);
+  --hva-light-x: 75%;
+  --hva-light-y: 35%;
+}
+.hva-stage::before {
+  position: absolute;
+  inset: 7px 6px 12px;
+  z-index: 1;
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, transparent 0 47%, color-mix(in srgb, var(--metric-color) 26%, transparent) 47.3% 47.7%, transparent 48%),
+    repeating-linear-gradient(0deg, transparent 0 14px, color-mix(in srgb, var(--metric-color) 12%, transparent) 15px, transparent 16px 29px);
+  mask-image: linear-gradient(90deg, transparent 23%, #000 60%, transparent 100%);
+  pointer-events: none;
+  content: "";
+}
+.hva-stage::after {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 45% 76% at var(--hva-light-x) var(--hva-light-y), #ffffff1c, transparent 78%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+  content: "";
+}
+.metric-illustrated.hva-active .hva-stage::after { opacity: 1; }
+.hva-stage .metric-readout {
+  position: absolute;
+  z-index: 5;
+  top: 20px;
+  left: 8px;
+  display: grid;
+  gap: 1px;
+  max-width: 48%;
+  text-shadow: 0 2px 14px #14072d8c;
+}
+.hva-stage .metric-readout strong { font-size: clamp(29px, 3vw, 44px); line-height: 1; }
+.hva-stage .metric-readout span { color: var(--muted); font-size: 11px; }
+.hva-signal {
+  position: absolute;
+  z-index: 1;
+  left: 7px;
+  bottom: 10px;
+  width: 39%;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--metric-color) 21%, transparent);
+  box-shadow: 0 0 11px color-mix(in srgb, var(--metric-color) 35%, transparent);
+}
+.hva-signal::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--hva-fill);
+  border-radius: inherit;
+  background: var(--metric-color);
+  box-shadow: 0 0 9px var(--metric-color);
+  content: "";
+}
+.hva-note {
+  position: absolute;
+  z-index: 5;
+  right: 2px;
+  bottom: 6px;
+  color: color-mix(in srgb, var(--text) 75%, transparent);
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: .03em;
+  text-shadow: 0 1px 4px #14072dbb;
+}
+.hva-figure {
+  position: absolute;
+  z-index: 2;
+  right: 5px;
+  top: 4px;
+  width: 145px;
+  height: 100px;
+  transform-style: preserve-3d;
+  transform: perspective(430px) rotateX(18deg) rotateY(-17deg) rotateZ(-7deg);
+  filter: drop-shadow(0 13px 12px #0505149c);
+  transition: transform 550ms cubic-bezier(.2,.8,.2,1), filter 250ms ease;
+  pointer-events: none;
+}
+.metric-illustrated.hva-active .hva-figure {
+  transform: perspective(430px) rotateX(10deg) rotateY(10deg) rotateZ(-3deg) translateY(-4px);
+  filter: drop-shadow(0 18px 18px #050514aa);
+}
+.hva-figure > span, .hva-figure > span > i { position: absolute; display: block; box-sizing: border-box; }
+
+/* CPU: socket, contacts, silicon die, and brushed metal heat spreader. */
+.hva-figure-cpu { right: 21px; top: 4px; width: 121px; height: 105px; }
+.hva-chip-socket { inset: 5px 16px 10px; border: 3px solid #24394d; border-radius: 13px; background: #132c3b; box-shadow: 0 5px 0 #0b1521, 0 10px 15px #0008; }
+.hva-chip-pins { inset: 1px 12px 5px; border: 5px dotted #c4aa72; border-radius: 13px; opacity: .86; }
+.hva-chip-die { inset: 26px 40px 31px; border: 2px solid #baf2ff; border-radius: 5px; background: linear-gradient(135deg, #33225e, #7bc8e8, #2d5283); box-shadow: 0 0 19px #67d6ffad; transform: translateZ(7px); transition: transform 520ms ease; }
+.hva-chip-lid {
+  inset: 13px 27px 18px;
+  border: 1px solid #eef8ff;
+  border-radius: 7px;
+  background: linear-gradient(131deg, #eaf6fc, #8baebd 25%, #d7e8ef 50%, #628fae 82%, #aacddd);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -5px 7px #2f537276, 0 5px 0 #4d6881;
+  transform: translateZ(15px);
+  transition: transform 560ms cubic-bezier(.2,.8,.2,1);
+}
+.hva-chip-lid i { inset: 28px 13px; height: 3px; border-radius: 2px; background: #38779b; box-shadow: 0 7px 0 #6ea3b7; }
+.metric-illustrated.hva-active .hva-chip-lid { transform: translate3d(11px,-15px,47px); }
+.metric-illustrated.hva-active .hva-chip-die { transform: translate3d(-5px,4px,23px); }
+
+/* Integrated graphics: silicon package, never a fictional two-fan card. */
+.hva-figure-integrated, .hva-figure-generic { right: 21px; width: 119px; }
+.hva-igpu-base { inset: 13px 15px 14px; border: 3px solid #384c65; border-radius: 11px; background: #243b55; box-shadow: 0 8px 0 #13243b, 0 13px 16px #0008; }
+.hva-igpu-traces { inset: 18px 21px 20px; border: 4px dotted #dbc284; border-radius: 7px; background: #133343; }
+.hva-igpu-die { inset: 28px 37px 31px; border: 2px solid #dbb3ff; border-radius: 5px; background: linear-gradient(140deg, #451a67, #ee76bd 50%, #604ebc); box-shadow: 0 0 21px #ec86f0; transform: translateZ(12px); transition: transform 560ms ease; }
+.hva-igpu-glass { inset: 22px 31px 25px; border: 1px solid #fbd0ffb0; border-radius: 7px; background: linear-gradient(132deg, #ffffff2b, transparent 45%, #ffc5f321); transform: translateZ(22px); transition: transform 560ms ease; }
+.metric-illustrated.hva-active .hva-igpu-glass { transform: translate3d(13px,-13px,49px); }
+.metric-illustrated.hva-active .hva-igpu-die { transform: translate3d(-6px,5px,27px); }
+.hva-gpu .hva-figure-generic { filter: drop-shadow(0 13px 12px #1102169c) saturate(.7); }
+
+/* Separate GPU: board, fins, shroud and two distinct fan rotors. */
+.hva-figure-discrete { right: 2px; width: 153px; }
+.hva-gpu-board { inset: 15px 3px 16px; border: 2px solid #69d7c6; border-radius: 9px; background: #0f3240; box-shadow: 0 7px 0 #082027, 0 12px 15px #0008; }
+.hva-gpu-fins { inset: 19px 9px 21px; border-radius: 7px; background: repeating-linear-gradient(90deg, #25384e 0 5px, #101b2b 6px 9px); transform: translateZ(9px); }
+.hva-gpu-shell { inset: 21px 9px 22px; border: 2px solid #9a8daf; border-radius: 9px; background: linear-gradient(120deg, #261f3b, #483158 43%, #1b243c); box-shadow: inset 0 1px 0 #fff5; transform: translateZ(16px); transition: transform 550ms ease; }
+.hva-gpu-fan { top: 32px; width: 35px; height: 35px; border: 4px solid #1b1b2b; border-radius: 50%; background: repeating-conic-gradient(#919db5 0 24deg, #20273a 25deg 49deg); box-shadow: 0 0 0 1px #a8b4c5, 0 0 12px #dc8aff77; transform: translateZ(23px); }
+.hva-gpu-fan-a { left: 31px; }
+.hva-gpu-fan-b { right: 31px; }
+.hva-gpu-fan::after { position: absolute; inset: 9px; border-radius: 50%; background: #1b2942; content: ""; }
+.metric-illustrated.hva-active .hva-gpu-shell { transform: translate3d(7px,-10px,42px); }
+.metric-illustrated.hva-active .hva-gpu-fan-a { transform: translate3d(-9px,-15px,62px); }
+.metric-illustrated.hva-active .hva-gpu-fan-b { transform: translate3d(9px,-15px,62px); }
+
+/* RAM: two populated sticks with separate chips and contact edges. */
+.hva-figure-ram { right: 2px; width: 153px; transform: perspective(420px) rotateX(24deg) rotateY(-17deg) rotateZ(-14deg); }
+.hva-ram-stick { left: 7px; right: 4px; height: 31px; border: 2px solid #67cabe; border-radius: 4px; background: linear-gradient(115deg, #103e42, #1d6265, #123e4d); box-shadow: 0 5px 0 #a48d49, 0 9px 10px #0009; transform: translateZ(16px); transition: transform 560ms ease; }
+.hva-ram-one { top: 21px; }
+.hva-ram-two { top: 62px; }
+.hva-ram-stick i { inset: 5px 9px 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, #111b27 0 15px, #77adc0 16px 17px, #111b27 18px 27px); box-shadow: inset 0 1px 0 #fff3; }
+.metric-illustrated.hva-active .hva-ram-one { transform: translate3d(-8px,-15px,45px); }
+.metric-illustrated.hva-active .hva-ram-two { transform: translate3d(8px,13px,40px); }
+
+/* Storage: a layered board for generic/SSD/NVMe, or a platter for known HDD. */
+.hva-figure-nvme, .hva-figure-ssd, .hva-disk .hva-figure-generic { right: 7px; width: 148px; }
+.hva-drive-board { left: 5px; right: 5px; top: 34px; height: 38px; border: 2px solid #5ad8dd; border-radius: 5px; background: linear-gradient(110deg, #115260, #0b3b54, #2c5370); box-shadow: 0 6px 0 #082839, 0 11px 14px #0008; }
+.hva-drive-chips { left: 25px; right: 15px; top: 40px; height: 25px; border-radius: 2px; background: repeating-linear-gradient(90deg, #111a2b 0 24px, #8ecbca 25px 26px, #111a2b 27px 38px); box-shadow: 0 0 10px #4caef478; transform: translateZ(10px); transition: transform 560ms ease; }
+.hva-drive-connector { left: 0; top: 43px; width: 11px; height: 22px; border-radius: 2px; background: repeating-linear-gradient(0deg, #b49b55 0 3px, #384751 4px 6px); }
+.metric-illustrated.hva-active .hva-drive-chips { transform: translate3d(10px,-15px,40px); }
+.hva-disk .hva-figure-generic { right: 22px; width: 117px; }
+.hva-neutral-case { inset: 10px 13px 10px; border: 2px solid #9ed5e0; border-radius: 14px; background: linear-gradient(125deg, #184c63, #6a82aa 48%, #273d63); box-shadow: 0 8px 0 #10243d, 0 13px 17px #0008; }
+.hva-neutral-layer { inset: 18px 21px 20px; border: 1px solid #b7e9ed95; border-radius: 10px; background: linear-gradient(125deg, #ffffff23, #24466377 55%, #ffffff16); transform: translateZ(9px); transition: transform 560ms ease; }
+.hva-neutral-light { left: 45px; right: 45px; top: 45px; height: 6px; border-radius: 5px; background: #8fe5f3; box-shadow: 0 0 17px #6be0f5; transform: translateZ(12px); }
+.metric-illustrated.hva-active .hva-neutral-layer { transform: translate3d(6px,-11px,35px); }
+.hva-figure-hdd { right: 24px; width: 117px; }
+.hva-hdd-base { inset: 5px 14px 3px; border: 3px solid #b0c8d5; border-radius: 10px; background: linear-gradient(120deg, #728da1, #d3e0e5 50%, #65899d); box-shadow: 0 7px 0 #39506a, 0 13px 16px #0008; }
+.hva-hdd-platter { inset: 21px 30px 18px; border: 3px solid #bed9e5; border-radius: 50%; background: conic-gradient(#799bab, #e0eff3, #63849b, #effcff, #799bab); box-shadow: 0 0 0 3px #526d81, inset 0 0 10px #fff9; transform: translateZ(9px); transition: transform 560ms ease; }
+.hva-hdd-platter::after { position: absolute; inset: 19px; border-radius: 50%; background: #52687d; box-shadow: 0 0 0 2px #ecfaff; content: ""; }
+.hva-hdd-arm { left: 57px; top: 15px; width: 50px; height: 7px; border-radius: 5px; background: #e9f5f8; box-shadow: 0 3px 0 #6c899b; transform: translateZ(19px) rotate(35deg); transform-origin: left center; transition: transform 560ms ease; }
+.metric-illustrated.hva-active .hva-hdd-platter { transform: translate3d(0,-10px,35px); }
+.metric-illustrated.hva-active .hva-hdd-arm { transform: translateZ(49px) rotate(5deg); }
+
+:root[data-graphics-quality="high"] .metric-illustrated[data-measurement="measured"] .hva-signal::after { animation: hva-pulse 3.4s ease-in-out infinite; }
+:root[data-graphics-quality="high"] .metric-illustrated.hva-active .hva-gpu-fan { animation: hva-spin 2.5s linear infinite; }
+@keyframes hva-pulse { 0%,100% { opacity: .62; } 50% { opacity: 1; box-shadow: 0 0 17px var(--metric-color); } }
+@keyframes hva-spin { to { rotate: 360deg; } }
+:root[data-graphics-quality="low"] .hva-figure,
+:root[data-graphics-quality="off"] .hva-figure { transition: none; }
+:root[data-graphics-quality="off"] .hva-stage::after { display: none; }
+:root[data-graphics-quality="off"] .hva-figure { filter: none; transform: none; }
+:root[data-reduce-motion="true"] .metric-illustrated *,
+:root[data-reduce-motion="true"] .metric-illustrated *::before,
+:root[data-reduce-motion="true"] .metric-illustrated *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .metric-illustrated *, .metric-illustrated *::before, .metric-illustrated *::after { animation: none !important; transition: none !important; }
+}
+@media (max-width: 1050px) {
+  .hva-figure { right: -8px; transform: perspective(430px) rotateX(18deg) rotateY(-17deg) rotateZ(-7deg) scale(.84); transform-origin: right center; }
+  .hva-generic { right: 8px; max-width: 64px; text-align: right; overflow-wrap: normal; }
+}
+@media (forced-colors: active) {
+  .hva-stage, .hva-figure { background: Canvas; border-color: CanvasText; filter: none; }
+  .hva-stage::after, .hva-stage::before, .hva-signal { display: none; }
+  .hva-stage .metric-readout, .hva-note { color: CanvasText; text-shadow: none; }
+}

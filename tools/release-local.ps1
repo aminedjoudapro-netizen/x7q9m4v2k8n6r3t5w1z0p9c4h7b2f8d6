@@ -4,6 +4,7 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($env:SYSTEMWORKS_OWNER_PUBLIC_KEY_B64) { throw 'Owner test builds require a separate output directory.' }
 if (!$IsWindows) { throw 'Local desktop delivery requires Windows.' }
 $project = (Resolve-Path "$PSScriptRoot/..").Path
 $desktop = [Environment]::GetFolderPath('DesktopDirectory')

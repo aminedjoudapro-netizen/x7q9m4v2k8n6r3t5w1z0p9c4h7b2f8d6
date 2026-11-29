@@ -19,7 +19,7 @@ use std::{
     process::ExitCode,
     ptr::null_mut,
 };
-use systemworks::licensing::signing_message;
+use systemworks::licensing::{owner_message, owner_trial_message, signing_message};
 use windows_sys::Win32::{
     Foundation::{
         CloseHandle, ERROR_ALREADY_EXISTS, GENERIC_WRITE, GetLastError, HANDLE,
@@ -275,15 +275,21 @@ fn command(args: &[String]) -> Result<String> {
             let pair = OwnerStore::open(false)?.read_key(name)?;
             Ok(URL_SAFE_NO_PAD.encode(pair.public_key().as_ref()))
         }
-        [command, key, device, plan, expires] if command == "issue" => {
-            let message = signing_message(device, plan, expires)?;
+        [command, key, device, item, expires] if matches!(command.as_str(), "issue" | "owner-edition" | "owner-trial") => {
+            let message = match command.as_str() {
+                "owner-edition" => owner_message(device, item, expires)?,
+                "owner-trial" => owner_trial_message(device, item, expires)?,
+                _ => signing_message(device, item, expires)?,
+            };
             let key = OwnerStore::open(false)?.read_key(key)?;
             let sign = URL_SAFE_NO_PAD.encode(key.sign(message.as_bytes()).as_ref());
             Ok(format!("{message}.{sign}"))
         }
         _ => Err(concat!(
             "Usage : sw-license-admin generate-key NOM | public-key NOM | ",
-            "issue NOM APPAREIL ÉDITION EXPIRATION_UTC"
+            "issue NOM APPAREIL ÉDITION EXPIRATION_UTC | ",
+            "owner-edition NOM APPAREIL ÉDITION EXPIRATION_UTC | ",
+            "owner-trial NOM APPAREIL FONCTION EXPIRATION_UTC"
         ).into()),
     }
 }
