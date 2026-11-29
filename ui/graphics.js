@@ -5,6 +5,8 @@
  * mountGraphics(container, { quality, data, language }) returns
  * { destroy(), setQuality(level), updateData(hardware) }.
  */
+import { classifyGpu, classifyStorage } from "./hardware-art.js";
+
 const allowedQuality = new Set(["low", "balanced", "high"]);
 const componentNames = {
   fr: { cpu: "Processeur", gpu: "Carte graphique", ram: "Mémoire", ssd: "Stockage", cooler: "Refroidissement", board: "Carte mère" },
@@ -83,12 +85,25 @@ export function mountGraphics(container, { quality = "balanced", data = {}, lang
   let destroyed = false;
   let pointerX = 0;
   let pointerY = 0;
+  let gpuType = "generic";
+  let storageType = "generic";
+
+  function syncHardwareType() {
+    gpuType = classifyGpu(hardware.gpu_name);
+    storageType = classifyStorage(hardware.disk_models);
+    root.dataset.gpuType = gpuType;
+    root.dataset.storageType = storageType;
+    root.querySelector(".swg-gpu-caption").textContent = gpuType === "integrated" ? "iGPU" : gpuType === "discrete" ? "GPU" : "GRAPHICS";
+    root.querySelector(".swg-ssd-label").textContent = storageType === "generic" ? "DRIVE" : storageType === "hdd" ? "HDD" : storageType.toUpperCase();
+  }
 
   function describe(key) {
     if (key === "cpu") return concise(hardware.cpu_name) || names.cpu;
-    if (key === "gpu") return concise(hardware.gpu_name) || names.gpu;
+    if (key === "gpu") return concise(hardware.gpu_name) || (lang === "fr" ? "Schéma générique" : "Generic illustration");
     if (key === "ram") return gib(hardware.memory_total_bytes, lang) || names.ram;
-    if (key === "ssd") return gib(hardware.disk_total_bytes, lang) || names.ssd;
+    if (key === "ssd") return storageType === "generic"
+      ? (lang === "fr" ? "Schéma générique" : "Generic illustration")
+      : gib(hardware.disk_total_bytes, lang) || names.ssd;
     return names[key] || "";
   }
 
@@ -103,13 +118,15 @@ export function mountGraphics(container, { quality = "balanced", data = {}, lang
     const configured = document.documentElement.dataset.graphicsQuality;
     const level = ["auto", "off", ...allowedQuality].includes(configured) ? configured : requestedQuality;
     if (level === "off") return "off";
-    return !visible || reduced.matches ? "low" : level === "auto" ? "balanced" : level;
+    return !visible || reduced.matches || document.documentElement.dataset.reduceMotion === "true"
+      ? "low" : level === "auto" ? "balanced" : level;
   }
 
   function syncQuality() {
     const level = effectiveQuality();
     root.dataset.quality = level;
     root.hidden = level === "off";
+    container.hidden = level === "off";
     if (level === "low") {
       root.style.setProperty("--swg-rotate-x", "0deg");
       root.style.setProperty("--swg-rotate-y", "0deg");
@@ -170,11 +187,12 @@ export function mountGraphics(container, { quality = "balanced", data = {}, lang
   const onReducedChange = () => syncQuality();
   reduced.addEventListener("change", onReducedChange);
   const qualityObserver = new MutationObserver(syncQuality);
-  qualityObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-graphics-quality"] });
+  qualityObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-graphics-quality", "data-reduce-motion"] });
   const observer = typeof IntersectionObserver === "function"
     ? new IntersectionObserver(entries => { visible = entries[0]?.isIntersecting ?? true; syncQuality(); }, { threshold: 0.01 })
     : null;
   observer?.observe(root);
+  syncHardwareType();
   showComponent("");
   for (const component of root.querySelectorAll(".swg-component")) {
     component.setAttribute("aria-label", names[component.dataset.component]);
@@ -182,7 +200,7 @@ export function mountGraphics(container, { quality = "balanced", data = {}, lang
   syncQuality();
 
   return {
-    updateData(next) { hardware = next && typeof next === "object" ? next : {}; showComponent(activeComponent); },
+    updateData(next) { hardware = next && typeof next === "object" ? next : {}; syncHardwareType(); showComponent(activeComponent); },
     setQuality(next) { requestedQuality = ["auto", "off", ...allowedQuality].includes(next) ? next : "auto"; syncQuality(); },
     destroy() {
       if (destroyed) return;
@@ -192,6 +210,7 @@ export function mountGraphics(container, { quality = "balanced", data = {}, lang
       qualityObserver.disconnect();
       reduced.removeEventListener("change", onReducedChange);
       root.remove();
+      container.hidden = false;
     }
   };
 }
