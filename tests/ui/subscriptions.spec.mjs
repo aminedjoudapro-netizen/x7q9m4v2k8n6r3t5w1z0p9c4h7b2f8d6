@@ -99,7 +99,8 @@ test("dashboard keeps four hardware cards and the health evidence visible", asyn
   const snapshot = page.locator(".dashboard-snapshot");
   await expect(snapshot.locator(".metric")).toHaveCount(4);
   await expect(snapshot.locator(".health-panel")).toBeVisible();
-  await expect(snapshot.locator(".gauge")).toHaveCount(4);
+  await expect(snapshot.locator(".metric-illustrated .hva-stage")).toHaveCount(4);
+  await expect(snapshot.locator(".gauge")).toHaveCount(0);
   expect(await page.locator("#content").evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   await expect(page.locator(".dashboard-shortcuts").getByRole("button")).toHaveCount(3);
 });
