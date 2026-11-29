@@ -7,9 +7,9 @@ const EN_MONTH = ["€0", "€3.99", "€6.99", "€14.99", "€49.99", "€149.
 const EN_YEAR = ["€0", "€29.99", "€49.99", "€99.99", "€499", "€1,499", "By quote"];
 const FR_SAVINGS = ["0 €", "17,89 €", "33,89 €", "79,89 €", "100,88 €", "300,88 €", "—"];
 const EN_SAVINGS = ["€0", "€17.89", "€33.89", "€79.89", "€100.88", "€300.88", "—"];
-const standard = ["repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session"];
+const standard = ["repairs.services", "repairs.dns", "optimization.snapshot", "monitoring.session", "gaming.session"];
 const matrix = {
-  Free: [], Standard: standard, Advanced: [...standard, "monitoring.background"],
+  Free: [], Standard: standard, Advanced: [...standard, "diagnostics.deep", "optimization.cleanup", "monitoring.background"],
   Professional: [...standard, "monitoring.background", "diagnostics.advanced"],
   "Business Standard": standard, "Business Premium": standard, Enterprise: standard
 };
@@ -49,9 +49,11 @@ test("French catalog, exact prices, keyboard period and local license history", 
     expires: new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString(),
     licenseHistory: [{ plan: "Professional", expires: "2027-12-15T00:00:00Z", deviceId: "not-for-display" }]
   });
+  await page.getByRole("button", { name: "Avancé", exact: true }).click();
   await rail(page, "Abonnements").press("Enter");
   await expectPrices(page, "Abonnements", FR_MONTH, FR_YEAR, FR_SAVINGS);
   await expect(page.locator('[data-plan="Advanced"]').getByText("Offre actuelle")).toBeVisible();
+  await expect(page.locator('[data-plan="Advanced"]').getByText("Nettoyage des copies temporaires de rapports")).toBeVisible();
   await expect(page.getByText("Cette licence expire prochainement.")).toBeVisible();
   await expect(page.getByRole("table", { name: "Historique des licences" })).toContainText("Professional");
   await expect(page.getByText("not-for-display")).toHaveCount(0);
@@ -78,6 +80,7 @@ test("English catalog, light theme, activation refresh and locked navigation", a
   await open(openSystemWorks, "en", { licenseStatus: "expired" });
   await rail(page, "Settings").click();
   await page.locator("#preference-theme").selectOption("light");
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
   await rail(page, "Optimization").click();
   await expect(page.getByText("Minimum plan · Standard")).toBeVisible();
   await page.getByRole("button", { name: "View subscriptions" }).click();
@@ -96,6 +99,7 @@ test("English catalog, light theme, activation refresh and locked navigation", a
 
 test("dashboard keeps four hardware cards and the health evidence visible", async ({ page, openSystemWorks }) => {
   await open(openSystemWorks, "en", {}, { reports: [localizedReport] });
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
   const snapshot = page.locator(".dashboard-snapshot");
   await expect(snapshot.locator(".metric")).toHaveCount(4);
   await expect(snapshot.locator(".health-panel")).toBeVisible();
@@ -108,6 +112,7 @@ test("offers only eligible read-only trials and refreshes the active right", asy
   await open(openSystemWorks, "en", { trial: {
     status: "eligible", feature: null, expires: null, options: ["monitoring.session"], durationSeconds: 1800
   } });
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
   await rail(page, "Optimization").click();
   await expect(page.getByRole("button", { name: "Try for free" })).toHaveCount(0);
   await rail(page, "Monitoring").click();

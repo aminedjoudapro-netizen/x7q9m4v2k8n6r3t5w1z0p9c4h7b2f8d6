@@ -11,6 +11,7 @@ HISTORICAL_COMMANDS = {"scan", "history", "recovery_status", "repair_history"}
 ACCOUNT_COMMAND = "account"
 EDITION_COMMANDS = {"performance_sample", "optimization_snapshot", "dns_repair"}
 MONITORING_COMMANDS = {"monitoring", "trial"}
+MAINTENANCE_COMMANDS = {"service_repair", "cleanup_staging"}
 
 CSP_SOURCES = {
     "default-src": {"'self'"},
@@ -129,7 +130,19 @@ def validate_monitoring_signatures(source, errors):
             errors.append(f"main.rs: {command} must accept only its request and an optional AppHandle")
 
 
-def validate(project, require_account=False, require_editions=False, require_monitoring=False):
+def validate_maintenance_signatures(source, errors):
+    signatures = {
+        "scan": ["level:Option<String>", "groups:Option<Vec<String>>"],
+        "service_repair": ["service:String", "exit:u32", "confirmed:bool"],
+        "cleanup_staging": ["file:Option<String>", "hash:Option<String>", "confirmed:Option<bool>"],
+    }
+    for command, expected in signatures.items():
+        arguments = command_parameters(source, command, errors)
+        if arguments is not None and sorted(arg.replace(" ", "") for arg in arguments) != sorted(expected):
+            errors.append(f"main.rs: {command} parameters must match the maintenance contract")
+
+
+def validate(project, require_account=False, require_editions=False, require_monitoring=False, require_maintenance=False):
     errors = []
     for filename in (
         "tauri.conf.json5",
@@ -146,6 +159,9 @@ def validate(project, require_account=False, require_editions=False, require_mon
     )
     security = config["app"]["security"]
     commands = HISTORICAL_COMMANDS.copy()
+    if require_maintenance:
+        commands.update(MAINTENANCE_COMMANDS)
+        require_monitoring = True
     if require_account or require_editions or require_monitoring:
         commands.add(ACCOUNT_COMMAND)
     if require_editions or require_monitoring:
@@ -180,8 +196,9 @@ def validate(project, require_account=False, require_editions=False, require_mon
             if any(f"allow-{command}" in declared for command in MONITORING_COMMANDS):
                 commands.add(ACCOUNT_COMMAND)
                 commands.update(EDITION_COMMANDS | MONITORING_COMMANDS)
-            if (project / "src/service_repair.rs").is_file():
-                commands.update({"service_repair","cleanup_staging"})
+            if any(f"allow-{command.replace('_', '-')}" in declared for command in MAINTENANCE_COMMANDS):
+                commands.add(ACCOUNT_COMMAND)
+                commands.update(EDITION_COMMANDS | MONITORING_COMMANDS | MAINTENANCE_COMMANDS)
             permissions = {f"allow-{command.replace('_', '-')}" for command in commands}
             if len(declared) != len(permissions) or set(declared) != permissions:
                 errors.append("Capability must allow exactly the documented IPC commands")
@@ -260,6 +277,8 @@ def validate(project, require_account=False, require_editions=False, require_mon
         validate_edition_signatures(main_source, errors, MONITORING_COMMANDS <= commands)
     if MONITORING_COMMANDS <= commands:
         validate_monitoring_signatures(main_source, errors)
+    if MAINTENANCE_COMMANDS <= commands:
+        validate_maintenance_signatures(main_source, errors)
     return errors
 
 
@@ -280,9 +299,13 @@ def main():
         "--require-monitoring", action="store_true",
         help="Require the monitoring, trial and earlier IPC command groups",
     )
+    parser.add_argument(
+        "--require-maintenance", action="store_true",
+        help="Require all twelve IPC commands and the maintenance signatures",
+    )
     args = parser.parse_args()
     try:
-        errors = validate(args.project, args.require_account, args.require_editions, args.require_monitoring)
+        errors = validate(args.project, args.require_account, args.require_editions, args.require_monitoring, args.require_maintenance)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         errors = [f"Unreadable or invalid IPC configuration: {error}"]
     if errors:

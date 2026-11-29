@@ -48,6 +48,7 @@ async function start(page, openSystemWorks, access, responses = {}) {
     language: "en", reports: [repairReport], recovery: { state: "healthy", can_repair: false },
     account: { signedIn: false, plan: access.length ? "Standard" : "Free", features: access }
   });
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
 }
 
 function go(page, name) {

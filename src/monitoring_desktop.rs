@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use serde_json::Value;
-use std::{io, path::{Path, PathBuf}, sync::Mutex};
+use std::{io, path::Path, sync::Mutex};
 use systemworks::monitoring::{FEATURE, Language, Mode, Monitor, Preferences};
 use tauri::{AppHandle, Manager, Wry, menu::{Menu, MenuItem}, tray::{MouseButton, TrayIconBuilder, TrayIconEvent}};
 use windows_sys::{
@@ -45,15 +45,11 @@ pub struct DesktopMonitor {
 }
 
 impl DesktopMonitor {
-    pub fn setup(app: &AppHandle, device: PathBuf, validation: bool, at_login: bool) -> Result<(), Box<dyn std::error::Error>> {
+    pub fn setup(app: &AppHandle, validation: bool, at_login: bool) -> Result<(), Box<dyn std::error::Error>> {
+        let device = super::device_store(app).map_err(io::Error::other)?;
         let path = device.with_file_name("monitoring");
-        let monitor = match Monitor::open(path, move || systemworks::entitlements::require(&device, FEATURE)) {
-            Ok(monitor) => monitor,
-            Err(_) => {
-                if at_login { app.exit(0); }
-                return Ok(());
-            }
-        };
+        let monitor = Monitor::open(path, move || systemworks::entitlements::require(&device, FEATURE))
+            .map_err(io::Error::other)?;
         let shortcuts = [
             MenuItem::with_id(app, OPEN, "Ouvrir SystemWorks", true, None::<&str>)?,
             MenuItem::with_id(app, STATE, "Surveillance désactivée", true, None::<&str>)?,

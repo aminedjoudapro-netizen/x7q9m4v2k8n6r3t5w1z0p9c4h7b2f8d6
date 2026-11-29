@@ -225,8 +225,11 @@ fn main() {
         .setup(|app| {
             let validation = std::env::args_os().any(|arg| arg == "--validation-profile");
             let at_login = !validation && std::env::args_os().any(|arg| arg == "--monitor-at-login");
-            let device = device_store(app.handle()).map_err(std::io::Error::other)?;
-            DesktopMonitor::setup(app.handle(), device, validation, at_login)
+            // The tray is optional. A foreground launch must still offer scans and recovery.
+            if DesktopMonitor::setup(app.handle(), validation, at_login).is_err() && at_login {
+                app.handle().exit(0);
+            }
+            Ok(())
         })
         .on_window_event(|window,event| {
             if window.label() == "main"

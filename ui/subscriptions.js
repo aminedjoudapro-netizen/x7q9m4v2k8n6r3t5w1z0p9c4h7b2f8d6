@@ -6,9 +6,9 @@ const plans = {
   Standard: ["Entretenez facilement votre ordinateur et corrigez les problèmes courants.", "Maintain your computer and resolve common issues."],
   Advanced: ["Améliorez la fiabilité et surveillez les performances de votre PC.", "Improve reliability and monitor your PC’s performance."],
   Professional: ["Exploitez des outils avancés pour diagnostiquer et entretenir vos systèmes.", "Use advanced tools to diagnose and maintain your systems."],
-  "Business Standard": ["Supervisez et entretenez plusieurs ordinateurs depuis une interface centralisée.", "Monitor and maintain multiple computers from a central interface."],
-  "Business Premium": ["Automatisez la maintenance et le suivi de votre parc informatique.", "Automate maintenance and monitoring across your fleet."],
-  Enterprise: ["Déployez une solution de maintenance adaptée aux grandes organisations.", "Deploy a maintenance solution for large organizations."]
+  "Business Standard": ["Analysez et entretenez le poste sur lequel la licence est activée.", "Analyze and maintain the PC where the license is activated."],
+  "Business Premium": ["Consultez le diagnostic avancé et la surveillance locale du poste.", "Use advanced diagnostics and local monitoring on the licensed PC."],
+  Enterprise: ["Offre sur devis pour les organisations. Les fonctions disponibles s’exécutent sur ce poste.", "Custom pricing for organizations. Available tools run on this device."]
 };
 
 const features = [
@@ -18,7 +18,10 @@ const features = [
   { keys: ["optimization_snapshot", "optimization.snapshot"], labels: ["Relevé de mémoire des processus", "Process memory snapshot"] },
   { keys: ["performance_sample", "monitoring.session"], labels: ["Surveillance CPU et GPU en session", "CPU and GPU session monitoring"] },
   { keys: ["performance_sample", "gaming.session"], labels: ["Relevés système pendant le jeu", "System readings during gaming"] },
-  { keys: ["advanced_correlation", "diagnostics.advanced"], labels: ["Corrélation avancée des incidents", "Advanced incident correlation"] },
+  { keys: ["repairs.services"], labels: ["Démarrage guidé des services admissibles", "Guided start of eligible services"] },
+  { keys: ["optimization.cleanup"], labels: ["Nettoyage des copies temporaires de rapports", "Cleanup of temporary report copies"] },
+  { keys: ["diagnostics.deep"], labels: ["Analyse Windows approfondie", "Deep Windows scan"] },
+  { keys: ["advanced_correlation", "diagnostics.advanced"], labels: ["Analyse complète et rapprochement des événements d’arrêt", "Full scan and restart event correlation"] },
   { keys: ["reports.export"], labels: ["Export des rapports", "Report export"] },
   { keys: ["monitoring.background"], labels: ["Surveillance en arrière-plan", "Background monitoring"] },
   { keys: ["business.devices"], labels: ["Console multiposte", "Multi-device console"], planned: true },

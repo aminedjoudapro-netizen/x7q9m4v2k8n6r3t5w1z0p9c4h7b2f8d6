@@ -100,9 +100,11 @@ export const test = base.extend({
       });
     });
 
-    await use(async ({ language, reports, recovery, backup = [], account: accountState }) => {
-      await page.addInitScript(({ language, reports, recovery, backup, accountState, catalog }) => {
-        localStorage.setItem("systemworks-ui-v1", JSON.stringify({ language, reduceMotion: true }));
+    await use(async ({ language, reports, recovery, backup = [], scanResult, account: accountState }) => {
+      await page.addInitScript(({ language, reports, recovery, backup, scanResult, accountState, catalog }) => {
+        if (!localStorage.getItem("systemworks-ui-v1")) {
+          localStorage.setItem("systemworks-ui-v1", JSON.stringify({ language, reduceMotion: true }));
+        }
         window.testIpcCalls = [];
         window.testCspViolations = [];
         let account = accountState ?? {
@@ -160,6 +162,11 @@ export const test = base.extend({
                 return accountRequest(args.request);
               }
               window.testIpcCalls.push({ command, args });
+              if (command === "scan" && scanResult) {
+                reports = [scanResult, ...reports];
+                recovery = { state: "healthy", can_repair: false };
+                return structuredClone(scanResult);
+              }
               if (command === "history") {
                 if (recovery.state === "corrupt") throw "Synthetic history checksum mismatch";
                 return structuredClone(reports);
@@ -174,7 +181,7 @@ export const test = base.extend({
             }
           }
         };
-      }, { language, reports, recovery, backup, accountState, catalog });
+      }, { language, reports, recovery, backup, scanResult, accountState, catalog });
       await page.goto(origin);
       await expect(page.getByRole("status").filter({ hasText: /Chargement|Loading local data/ })).toHaveCount(0);
       await expect(page.locator("html")).toHaveAttribute("lang", language);

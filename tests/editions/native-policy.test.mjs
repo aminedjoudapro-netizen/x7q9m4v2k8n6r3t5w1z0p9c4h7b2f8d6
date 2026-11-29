@@ -62,6 +62,15 @@ test("native handlers authorize the local signed edition before dispatch", {
     /entitlements::require\(&dir,\s*"optimization(?:_|\.)snapshot"\)\s*\?/,
     /process_pressure::snapshot\(\)/
   ]);
+  appearsInOrder(body(main, "service_repair"), [
+    /entitlements::require\(&dir,\s*"repairs\.services"\)\s*\?/,
+    /service_repair::execute\(&service,\s*exit,\s*confirmed\)/
+  ]);
+  appearsInOrder(body(main, "cleanup_staging"), [
+    /entitlements::require\(&device,\s*"optimization\.cleanup"\)\s*\?/,
+    /with_store\(&storage,\s*\|store\|store\.cleanup\(/,
+    /confirmed\s*==\s*Some\(true\)/
+  ]);
   appearsInOrder(body(main, "dns_repair"), [
     /if\s+!confirmed\s*\{\s*return\s+Err\("dns_confirmation_required"/,
     /device_store\(&app\)\s*\?/,
