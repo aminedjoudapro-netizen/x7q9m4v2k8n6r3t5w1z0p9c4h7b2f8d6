@@ -22,9 +22,9 @@ float field(vec2 p) {
 void main() {
   vec2 p = (uv - .5) * vec2(ratio.x, 1.);
   vec2 m = (pointer - .5) * vec2(ratio.x, 1.);
-  float veil = smoothstep(.5, .05, length(p - vec2(-.42, .19))) * (.22 + field(p) * .16);
-  float blue = smoothstep(.6, .03, length(p - vec2(.42, -.27))) * (.16 + field(p + 3.1) * .13);
-  float glow = smoothstep(.24, .0, length(p - m)) * .06;
+  float veil = (1. - smoothstep(.05, .5, length(p - vec2(-.42, .19)))) * (.22 + field(p) * .16);
+  float blue = (1. - smoothstep(.03, .6, length(p - vec2(.42, -.27)))) * (.16 + field(p + 3.1) * .13);
+  float glow = (1. - smoothstep(.0, .24, length(p - m))) * .06;
   vec3 purple = vec3(.66, .12, .84);
   vec3 azure = vec3(.13, .43, .92);
   float alpha = clamp(veil + blue + glow, 0., .35);
