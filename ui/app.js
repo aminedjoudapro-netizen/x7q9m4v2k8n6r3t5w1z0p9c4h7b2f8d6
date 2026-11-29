@@ -3,7 +3,7 @@ import { subscriptionsTitle, subscriptionView } from "./subscriptions.js";
 import { badge, button, el, emptyLine, sectionHead } from "./elements.js";
 import { monitoringPanel } from "./monitoring.js";
 import { createAccountUI } from "./account.js";
-import { gauge, icon } from "./icons.js";
+import { gauge, icon, scopeArtwork } from "./icons.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
@@ -426,6 +426,11 @@ function overview(t) {
   const welcome = el("span", { id: "dashboard-welcome" }, welcomeText());
   const header = heading(t.dashboardTitle, welcome, el("div", { className: "scan-actions" }, repairAction(latest), scanButton(t)));
   header.classList.add("dashboard-heading");
+  header.append(scopeArtwork());
+  const shortcutDescriptions = preferences.language === "fr"
+    ? { repairs: "Corriger avec contrôle", optimization: "Libérer les ressources", gaming: "Voir les performances" }
+    : { repairs: "Fix with checks", optimization: "Free up resources", gaming: "View performance" };
+  const shortcutIcons = { repairs: "shield", optimization: "cpu", gaming: "overview" };
   return [
     header,
     attention ? el("aside", { className: "notice caution" }, icon("warning"), el("strong", {}, t.repairNeeded),
@@ -434,7 +439,11 @@ function overview(t) {
       sectionHead(t.resources, button(t.hardwareLink, "arrow", () => show("hardware"), { kind: "link" })),
       el("div", { className: "dashboard-snapshot" }, healthPanel(t, labels, latest, rows), dashboardCards(latest, t))),
     el("div", {className:"dashboard-shortcuts"},
-      ["repairs","optimization","gaming"].map(key => button(t[key], "arrow", () => show(key), {kind:"secondary"}))),
+      ["repairs","optimization","gaming"].map(key => el("button", {
+        type: "button", className: `shortcut-card shortcut-${key}`, onClick: () => show(key)
+      }, el("span", {className:"shortcut-icon"}, icon(shortcutIcons[key], 21)),
+      el("span", {className:"shortcut-copy"}, el("strong", {}, t[key]), el("small", {}, shortcutDescriptions[key])),
+      icon("arrow", 18)))),
     el("div", { className: "dashboard-grid" },
       incidentsPanel(t, latest, rows),
       el("section", { className: "card panel dashboard-panel" },
