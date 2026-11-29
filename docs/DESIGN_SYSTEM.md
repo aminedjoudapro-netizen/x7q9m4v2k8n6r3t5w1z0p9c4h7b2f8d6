@@ -6,16 +6,16 @@ Le ruban « S » est redessiné en SVG d’après le visuel SystemWorks fourni. 
 
 La fenêtre conserve les commandes et l’ancrage natifs de Windows. Dans le contenu, une barre latérale persistante maintient les destinations visibles, et la barre supérieure donne le contexte courant et l’accès à la recherche. Les libellés de la barre latérale peuvent être masqués. Aux largeurs étroites, la barre offre un rail d’icônes et les panneaux passent en colonnes empilées.
 
-Le thème sombre constitue le réglage initial. Le thème clair et l’option Windows sont disponibles dans Paramètres. Les surfaces sont peu ombrées, avec des bordures fines et un rayon de 13 px. Le panneau d’analyse utilise une illustration de balayage statique. Les arcs de mesure représentent la part mesurée du total et restent accompagnés d’une valeur textuelle.
+Le thème sombre violet constitue le réglage initial. Le thème clair et l’option Windows sont disponibles dans Paramètres. Les pages ont des ambiances distinctes (diagnostic turquoise, réparation cuivre, matériel bleu, optimisation violet, gaming magenta) sans modifier la signification des données. Le tableau de bord emploie des illustrations matérielles en couches et des pourcentages textuels. Le fond WebGL2 est facultatif ; le dégradé CSS reste toujours disponible.
 
 | Rôle | Sombre | Clair |
 | --- | --- | --- |
-| Fond | `#0B1120` | `#F2F5FA` |
-| Surface | `#111B2D` | `#FFFFFF` |
-| Texte | `#F2F6FF` | `#172339` |
-| Texte secondaire | `#A7B6CE` | `#465976` |
-| Bouton principal | `#2862D7` | `#2059C5` |
-| Focus clavier | `#87C7FF` | `#1356B9` |
+| Fond | `#1D0636` | `#F2F6FC` |
+| Surface | `#2D1351` | `#FFFFFF` |
+| Texte | `#FFF8FF` | `#14243C` |
+| Texte secondaire | `#DED0EA` | `#49627E` |
+| Bouton principal | dégradé violet et bleu | `#2059C5` |
+| Focus clavier | `#F3B6FF` | `#1356B9` |
 | Succès | `#8CDFBC` | `#146B4A` |
 | À examiner | `#FFD291` | `#804310` |
 | Erreur | `#FFA2AB` | `#912840` |
@@ -37,7 +37,9 @@ Les valeurs de mémoire et de stockage proviennent des mêmes couples utilisés/
 
 La navigation utilise des boutons nommés, un repère de destination active, un lien d’accès direct au contenu et un indicateur de focus. Les dialogues natifs gèrent l’échappement et le retour au contrôle d’origine. Dans la recherche, Ctrl+K ouvre la palette, les flèches parcourent les résultats et Entrée ouvre le résultat sélectionné. Les statuts combinent couleur et libellé. Les préférences système de mouvement réduit et de contraste forcé ont des règles CSS dédiées. L’interface française et anglaise est centralisée dans `ui/messages.js`.
 
-La validation d’une nouvelle vue couvre les deux thèmes, les libellés français et anglais, un parcours clavier, les données absentes et les fenêtres étroites. Contrôler le contenu et les déclencheurs aux dimensions cibles dans la WebView de l’application. Tester les cas de restauration uniquement avec un historique de test.
+La validation d’une nouvelle vue couvre les deux thèmes, les libellés français et anglais, un parcours clavier, les données absentes et les fenêtres étroites. Contrôler le contenu et les déclencheurs aux dimensions cibles dans la WebView de l’application. Tester les cas de restauration uniquement avec un historique de test. La préférence graphique offre Auto, Élevée, Économe et Désactivée. Auto limite le fond à 15 images/s à résolution réduite ; Élevée vise 30 images/s. Économe et Désactivée ne créent pas de contexte WebGL. Le mouvement réduit supprime les animations décoratives. Une scène hors écran suspend ses animations.
+
+Les quatre dessins matériels n’identifient pas un modèle par son apparence. Le nom et les pourcentages viennent du dernier rapport. Le GPU intégré reçoit un dessin de puce, jamais une carte à ventilateurs. Un type de disque non confirmé garde un dessin générique marqué « Image d’exemple ». Les détails techniques restent accessibles dans la page Matériel.
 
 ## Menu du compte
 
