@@ -6,6 +6,7 @@ import { createAccountUI } from "./account.js";
 import { gauge, icon, scopeArtwork } from "./icons.js";
 import { mountGraphics } from "./graphics.js";
 import { decorateMetricCards } from "./hardware-art.js";
+import { mountAmbient } from "./ambient.js";
 import { languages } from "./messages.js";
 import {
   checkCount, checks, componentDetails, dateLabel, diagnosticDetails, findingCount, findings, isReport,
@@ -21,6 +22,7 @@ const repairDialog = document.querySelector("#repair-dialog");
 const status = document.querySelector("#status");
 const toast = document.querySelector("#toast");
 const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+let ambientScene = null;
 const preferenceKey = "systemworks-ui-v1";
 const routes = [
   { key: "overview", symbol: "overview", group: "systemNav", view: overview },
@@ -148,6 +150,14 @@ function reportSnippet(entry, key, fallback = "") {
 function setTheme() {
   const theme = preferences.theme === "system" ? (scheme.matches ? "dark" : "light") : preferences.theme;
   document.documentElement.dataset.theme = theme;
+}
+
+function syncAmbient() {
+  const enabled = ["auto", "high"].includes(preferences.graphicsQuality) &&
+    !preferences.reduceMotion && document.documentElement.dataset.theme === "dark" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (enabled && !ambientScene) ambientScene = mountAmbient();
+  else if (!enabled && ambientScene) { ambientScene.destroy(); ambientScene = null; }
 }
 
 function changePreference(key, value, focusId) {
@@ -589,6 +599,7 @@ function render() {
   document.querySelector("#shell").classList.toggle("sidebar-collapsed", preferences.collapsed);
   document.querySelector("#skip-link").textContent = t.skip;
   setTheme();
+  syncAmbient();
   page.dataset.route = state.route;
   sidebarUI(t);
   toolbarUI(t);
@@ -785,7 +796,7 @@ async function repairHistory() {
   }
 }
 
-scheme.addEventListener("change", setTheme);
+scheme.addEventListener("change", () => { setTheme(); syncAmbient(); });
 document.addEventListener("keydown", event => {
   if (event.ctrlKey && event.key.toLowerCase() === "k" && !repairDialog.open && !searchDialog.open && !accountUI.hasOpenDialog()) {
     event.preventDefault();
