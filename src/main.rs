@@ -77,13 +77,21 @@ async fn history(app: tauri::AppHandle) -> Result<Vec<Value>, String> {
 #[tauri::command]
 async fn recovery_status(app: tauri::AppHandle) -> Result<Value, String> {
     let dir = data(&app)?;
-    background(move || with_store(&dir, Store::status)).await
+    background(move || with_store(&dir, |store| {
+        let mut status=store.status()?;
+        match store.intervention_history() {
+            Ok(rows)=>{status["interventions"]=rows;status["intervention_log_state"]=serde_json::json!("available");}
+            Err(_)=>{status["interventions"]=serde_json::json!([]);status["intervention_log_state"]=serde_json::json!("unavailable");}
+        }
+        Ok(status)
+    })).await
 }
 
 #[tauri::command]
 async fn repair_history(app: tauri::AppHandle, confirmed: bool) -> Result<Value, String> {
+    if !confirmed {return Err("Explicit confirmation required".into())}
     let dir = data(&app)?;
-    background(move || with_store(&dir, |store| store.repair(confirmed))).await
+    background(move || with_store(&dir, |store| store.intervene("history_recovery", || store.repair(confirmed)))).await
 }
 
 // Account and device operations share a process-level order, independently of report scans.
@@ -128,17 +136,23 @@ async fn cleanup_staging(app:tauri::AppHandle,file:Option<String>,hash:Option<St
     let storage=data(&app)?;
     background(move || {
         systemworks::entitlements::require(&device,"optimization.cleanup")?;
-        with_store(&storage,|store|store.cleanup(file.as_deref(), hash.as_deref().unwrap_or(""), confirmed==Some(true)))
+        with_store(&storage,|store| {
+            if file.is_none() {return store.cleanup(None,"",false)}
+            if confirmed!=Some(true) {return Err("cleanup_confirmation_required".into())}
+            store.intervene("staging_cleanup",||store.cleanup(file.as_deref(),hash.as_deref().unwrap_or(""),true))
+        })
     }).await
 }
 #[tauri::command]
 async fn service_repair(app:tauri::AppHandle,service:String,exit:u32,confirmed:bool)->Result<Value,String>{
     static SERVICE_GATE: Mutex<()> = Mutex::new(());
+    if !confirmed {return Err("service_confirmation_required".into())}
     let dir=device_store(&app)?;
+    let storage=data(&app)?;
     background(move || {
         let _guard=SERVICE_GATE.try_lock().map_err(|_|"repair_busy")?;
         systemworks::entitlements::require(&dir,"repairs.services")?;
-        systemworks::service_repair::execute(&service,exit,confirmed)
+        with_store(&storage, |store|store.intervene("maintenance_service", ||systemworks::service_repair::execute(&service,exit,confirmed)))
     }).await
 }
 
@@ -147,10 +161,11 @@ async fn dns_repair(app:tauri::AppHandle,confirmed:bool)->Result<Value,String>{
     static REPAIR: Mutex<()> = Mutex::new(());
     if !confirmed {return Err("dns_confirmation_required".into())}
     let dir=device_store(&app)?;
+    let storage=data(&app)?;
     background(move ||{
         let _guard=REPAIR.try_lock().map_err(|_|"repair_busy")?;
         systemworks::entitlements::require(&dir,"repairs.dns")?;
-        systemworks::dns_repair::repair(confirmed)
+        with_store(&storage, |store|store.intervene("dns_cache", ||systemworks::dns_repair::repair(confirmed)))
     }).await
 }
 
